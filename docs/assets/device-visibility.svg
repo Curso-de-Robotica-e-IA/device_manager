@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 410" width="100%" role="img" aria-labelledby="title desc">
+  <title id="title">DeviceManager Device Visibility Model</title>
+  <desc id="desc">Euler diagram showing connected_devices inside available_devices inside visible_devices, plus disjoint unauthorized_devices inside visible_devices.</desc>
+
+  <defs>
+    <style>
+      .bg { fill: #0d1117; }
+      .code { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 15px; font-weight: 700; }
+      .small { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12.5px; fill: #c9d1d9; }
+      .muted { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11.5px; fill: #8b949e; }
+      .vis-ring { fill: #161b22; stroke: #388bfd; stroke-width: 2; stroke-dasharray: 6 4; }
+      .avail-ring { fill: rgba(46, 160, 67, 0.14); stroke: #3fb950; stroke-width: 2; }
+      .conn-ring { fill: rgba(31, 111, 235, 0.24); stroke: #58a6ff; stroke-width: 2.2; }
+      .unauth-ring { fill: rgba(248, 81, 73, 0.14); stroke: #f85149; stroke-width: 2; }
+    </style>
+  </defs>
+
+  <!-- Canvas -->
+  <rect class="bg" x="0" y="0" width="960" height="410" rx="14" />
+
+  <!-- Outer container: visible_devices -->
+  <ellipse class="vis-ring" cx="480" cy="208" rx="445" ry="182" />
+  <text class="code" x="480" y="62" text-anchor="middle" fill="#79c0ff">visible_devices</text>
+  <text class="muted" x="480" y="80" text-anchor="middle">All devices seen via ADB (device + unauthorized) and mDNS</text>
+
+  <!-- Left nested circle: available_devices -->
+  <circle class="avail-ring" cx="325" cy="232" r="142" />
+  <text class="code" x="325" y="124" text-anchor="middle" fill="#56d364">available_devices</text>
+  <text class="small" x="325" y="143" text-anchor="middle">Authorized in adb devices</text>
+  <text class="muted" x="325" y="159" text-anchor="middle">(USB &amp; active Wi-Fi TCP)</text>
+
+  <!-- Innermost circle: connected_devices -->
+  <circle class="conn-ring" cx="325" cy="266" r="88" />
+  <text class="code" x="325" y="242" text-anchor="middle" fill="#79c0ff">connected_devices</text>
+  <text class="small" x="325" y="262" text-anchor="middle">Managed by DeviceManager</text>
+  <text class="muted" x="325" y="281" text-anchor="middle">dm[serial] → (Info, Actions)</text>
+  <text class="muted" x="325" y="298" text-anchor="middle">via connect_devices()</text>
+
+  <!-- Right disjoint circle: unauthorized_devices -->
+  <circle class="unauth-ring" cx="690" cy="232" r="92" />
+  <text class="code" x="690" y="212" text-anchor="middle" fill="#ff7b72">unauthorized_devices</text>
+  <text class="small" x="690" y="234" text-anchor="middle">Awaiting USB approval</text>
+  <text class="muted" x="690" y="253" text-anchor="middle">∩ available_devices = ∅</text>
+</svg>

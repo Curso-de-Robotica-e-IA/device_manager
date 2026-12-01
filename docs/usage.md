@@ -11,6 +11,8 @@ The library is centered around `DeviceManager`, which manages per-device `Device
 - **`unauthorized_devices`**: devices reported as `unauthorized` in `adb devices` (never included in `connected_devices` or `available_devices`).
 - **`visible_devices`**: `available_devices` union `unauthorized_devices` union Wi-Fi devices discovered via mDNS.
 
+![DeviceManager Device Visibility Model](assets/device-visibility.svg)
+
 ```python title='Basic Usage' linenums='1'
 from device_manager import DeviceManager
 from device_manager.adb_gateway import AdbutilsAdbGateway
@@ -45,17 +47,52 @@ from device_manager import get_device_manager, reset_device_manager
 dm = get_device_manager()
 ```
 
+## Inspecting Device State (`DeviceInfo`)
+
+```python title='Device Info & Properties' linenums='1'
+info, _ = manager[manager.connected_devices[0]]
+
+print(info.get_properties())         # serial_number, brand, model, android_version
+print(info.get_screen_dimensions())  # (width, height)
+print(info.get_display_orientation())
+print(info.get_screen_state())       # (is_screen_on, is_device_locked)
+print(info.actual_activity())
+```
+
+## Screen Interaction & App Lifecycle (`DeviceActions`)
+
+```python title='Touch & Navigation' linenums='1'
+_, actions = manager[manager.connected_devices[0]]
+
+actions.wake_up_screen()
+actions.click_by_coordinates(500, 1000)
+actions.click_by_text('Allow', exact=True)
+actions.swipe(500, 1500, 500, 400, time=300)
+actions.back()
+actions.home_button()
+```
+
+```python title='App Management' linenums='1'
+actions.open_app('com.android.settings')
+actions.start_app(
+    'com.example.app',
+    '.MainActivity',
+    extras={'debug': True, 'retries': 3},
+    stop_first=True,
+)
+actions.close_app('com.example.app')
+```
+
 ## Fast UI XML & Screenshots (`dm_ui_dump.dex`)
 
 `DeviceInfo.get_screen_gui_xml()`, `DeviceActions.safe_screencap_bytes()`, and `DeviceActions.screen_shot()` use the bundled resident `dm_ui_dump.dex` server (Android 5.0+ / API 21+) by default:
 
-```python
-# ~12 ms UI hierarchy XML dump (raises UnsupportedAndroidVersionError on API < 21)
+```python title='UI Hierarchy XML' linenums='1'
+# ~8–12 ms UI hierarchy XML dump (raises UnsupportedAndroidVersionError on API < 21)
 xml = info.get_screen_gui_xml()
+```
 
-# Tap UI element by text or content-desc
-actions.click_by_text('Allow', exact=True)
-
+```python title='Screenshots (In-Memory & File)' linenums='1'
 # In-memory screenshots: fast JPEG (~150 ms) by default, lossless PNG with raw=True
 jpeg_bytes = actions.safe_screencap_bytes()
 png_bytes = actions.safe_screencap_bytes(raw=True)
@@ -63,6 +100,9 @@ png_bytes = actions.safe_screencap_bytes(raw=True)
 # On-device screenshots: /sdcard/screen.jpg (~150 ms) or /sdcard/screen.png (raw=True)
 actions.screen_shot('screen', '/sdcard')
 actions.screen_shot('screen', '/sdcard', raw=True)
+
+# Save directly to a local file
+actions.take_screenshot_to_file('screenshot.jpg')
 ```
 
 ## Polymorphic ADB Streaming (`adbutils`)

@@ -10,6 +10,104 @@
 - **Ultra-Fast Resident UI & Screenshot Server (`dm_ui_dump.dex`):** Bundled 5.2 KB Android `.dex` (Android 5.0+ / API 21+) delivers **~12 ms** UI hierarchy XML dumps (`get_screen_gui_xml()`) and **~150 ms** JPEG screenshots (`safe_screencap_bytes()` / `screen_shot()`) with **zero `uiautomator2` runtime dependency**.
 - **Polymorphic ADB Streaming:** Stream `getevent`, `logcat`, `dmesg`, `top`, `screenrecord`, or custom shell commands via `DeviceActions.start_stream(AdbStreamSpec)` over `adbutils` sockets.
 
+## Architecture & Main Classes
+
+```mermaid
+classDiagram
+    class DeviceManager {
+        +DeviceConnection connector
+        +AdbPairing | None adb_pair
+        +connected_devices: list~str~
+        +available_devices: list~str~
+        +unauthorized_devices: list~str~
+        +visible_devices: list~str~
+        +connect_devices(*serial_numbers) list~str~
+        +disconnect_devices(*serial_number) bool
+        +load_connected_usb_devices() None
+        +__getitem__(serial) tuple~DeviceInfo, DeviceActions~
+        +get_device_info(serial) DeviceInfo | None
+        +get_device_actions(serial) DeviceActions | None
+        +execute_adb_command(command, ...) CompletedProcess
+        +is_connected(serial) bool
+        +clear() None
+        +close() None
+    }
+
+    class DeviceInfo {
+        +serial_number: str
+        +current_comm_uri: str
+        +get_properties(extra_keys, refresh) dict
+        +get_device_model(refresh) str
+        +get_screen_dimensions(refresh) tuple~int, int~
+        +get_display_orientation() str
+        +get_screen_state() tuple~bool, bool~
+        +get_screen_gui_xml() str | None
+        +is_screen_on() bool
+        +is_device_locked() bool
+        +actual_activity() str | None
+        +list_installed_all_apps() list~str~
+        +is_app_installed(package) bool
+        +is_app_running(package) bool
+        +get_touchscreen_info(refresh) TouchscreenInfo
+    }
+
+    class DeviceActions {
+        +serial_number: str
+        +current_comm_uri: str
+        +click_by_coordinates(x, y) None
+        +click_by_text(text, exact, xml_content) bool
+        +swipe(x1, y1, x2, y2, time) None
+        +back() None
+        +home_button() None
+        +safe_screencap_bytes(raw) bytes | None
+        +screen_shot(image_name, destination, raw) None
+        +take_screenshot_to_file(local_path) Path | None
+        +start_stream(stream, timeout) AdbStreamProcess
+        +open_app(package, activity) None
+        +start_app(package, activity, extras, stop_first) None
+        +close_app(package) None
+        +install_apk(apk_path, replace) None
+        +uninstall_apk(package) None
+        +push_file(local_path, remote_path) None
+        +pull_file(remote_path, local_path) None
+    }
+
+    class DeviceConnection {
+        +visible_devices() list~ServiceInfo~
+        +list_adb_device_states() dict~str, str~
+        +start_connection(selected_devices) list~str~
+        +stop_connection(selected_devices) bool
+        +is_connected(serial) bool
+        +validate_connection(serial) bool
+        +close() None
+    }
+
+    class NativeResidentUiBackend {
+        +dump_ui_xml(uri) str | None
+        +screencap_bytes(uri, raw) bytes | None
+        +screencap_file(uri, remote_path) bool
+        +close() None
+    }
+
+    class AdbStreamProcess {
+        +command: str
+        +is_open: bool
+        +iter_lines() Iterator~str~
+        +read_chunks(chunk_size) Iterator~bytes~
+        +terminate() None
+        +close() None
+    }
+
+    DeviceManager "1" *-- "1" DeviceConnection : manages
+    DeviceManager "1" *-- "0..*" DeviceInfo : exposes
+    DeviceManager "1" *-- "0..*" DeviceActions : exposes
+    DeviceInfo --> DeviceConnection : queries
+    DeviceActions --> DeviceConnection : commands
+    DeviceInfo --> NativeResidentUiBackend : XML dump
+    DeviceActions --> NativeResidentUiBackend : JPEG/PNG capture
+    DeviceActions ..> AdbStreamProcess : start_stream()
+```
+
 ## Installation
 
 Install from a GitHub Release wheel (`.whl`) or build locally with [Poetry](https://python-poetry.org/):

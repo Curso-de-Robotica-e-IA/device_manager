@@ -64,7 +64,7 @@ DeviceInfo(
 | `is_screen_on()` | `bool` | Raises `UnexpectedAdbOutputError` on failure |
 | `is_device_locked()` | `bool` | Raises `UnexpectedAdbOutputError` on failure |
 | `get_screen_state()` | `tuple[bool, bool]` | `(is_screen_on, is_device_locked)` in 1 ADB call |
-| `get_screen_gui_xml()` | `str \| None` | Native `uiautomator dump /dev/tty` with `/sdcard` fallback |
+| `get_screen_gui_xml()` | `str \| None` | Resident `dm_ui_dump.dex` via `NativeResidentUiBackend` (API 21+; raises `UnsupportedAndroidVersionError` on API < 21) |
 | `get_properties(extra_keys=None, refresh=False)` | `dict[str, str]` | Keys: `serial_number`, `brand`, `model`, `android_version`; cached when `extra_keys is None` |
 | `get_screen_dimensions(refresh=False)` | `tuple[int, int]` | `(width, height)`, cached on instance |
 | `get_display_orientation()` | `str` | `'Portrait'`, `'Landscape'`, `'Reverse Portrait'`, `'Reverse Landscape'`; raises `DeviceDisconnectedError` |
@@ -92,6 +92,7 @@ DeviceActions(
     serial_number: str,
     subprocess_check_flag: bool = False,
     gateway: AdbGateway | None = None,
+    ui_backend: UiHierarchyBackend | None = None,
 )
 ```
 
