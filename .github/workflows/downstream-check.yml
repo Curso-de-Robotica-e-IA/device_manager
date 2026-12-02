@@ -6,6 +6,10 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pull-requests: write
+
 concurrency:
   group: downstream-check-${{ github.ref }}
   cancel-in-progress: true
@@ -57,36 +61,67 @@ jobs:
 
     env:
       GH_TOKEN: ${{ secrets.DOWNSTREAM_PAT }}
+      TARGET_REPO: ${{ matrix.repo }}
+      TARGET_REF: ${{ matrix.ref }}
+      TARGET_WORKFLOW: ${{ matrix.workflow }}
 
     steps:
-      - name: Verify DOWNSTREAM_PAT secret
+      - name: Trigger and watch ${{ matrix.repo }}@${{ matrix.ref }}
+        id: check
         shell: bash
         run: |
+          set -uo pipefail
+
+          STATUS="failed"
+          RUN_URL=""
+          REASON=""
+          LOG_EXCERPT=""
+
+          write_result() {
+            python3 - "$STATUS" "$RUN_URL" "$REASON" "$LOG_EXCERPT" <<'PY'
+          import json, os, sys
+          data = {
+              "repo": os.environ["TARGET_REPO"],
+              "ref": os.environ["TARGET_REF"],
+              "workflow": os.environ["TARGET_WORKFLOW"],
+              "status": sys.argv[1],
+              "run_url": sys.argv[2],
+              "reason": sys.argv[3],
+              "log_excerpt": sys.argv[4],
+          }
+          with open("result.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+          PY
+          }
+
           if [ -z "${GH_TOKEN}" ]; then
-            echo "::error::Secret DOWNSTREAM_PAT is not configured. Create a Fine-grained PAT with Actions (Read & Write) and Contents (Read) for downstream repositories."
+            REASON="Secret DOWNSTREAM_PAT is not configured."
+            write_result
+            echo "::error::${REASON}"
             exit 1
           fi
 
-      - name: Trigger and watch ${{ matrix.repo }}@${{ matrix.ref }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
           BEFORE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-          gh workflow run "${{ matrix.workflow }}" \
-            --repo "${{ matrix.repo }}" \
-            --ref "${{ matrix.ref }}" \
+          if ! DISPATCH_OUT=$(gh workflow run "${TARGET_WORKFLOW}" \
+            --repo "${TARGET_REPO}" \
+            --ref "${TARGET_REF}" \
             -f "device_manager_repo=${{ github.repository }}" \
-            -f "device_manager_run_id=${{ github.run_id }}"
+            -f "device_manager_run_id=${{ github.run_id }}" 2>&1); then
+            REASON="Failed to dispatch workflow: $(echo "${DISPATCH_OUT}" | tr '\n' ' ' | sed 's/  */ /g')"
+            LOG_EXCERPT="${DISPATCH_OUT}"
+            write_result
+            echo "::error::${REASON}"
+            exit 1
+          fi
 
           RUN_ID=""
           for _ in 1 2 3 4 5 6; do
             sleep 5
             RUN_ID=$(gh run list \
-              --repo "${{ matrix.repo }}" \
-              --workflow "${{ matrix.workflow }}" \
-              --branch "${{ matrix.ref }}" \
+              --repo "${TARGET_REPO}" \
+              --workflow "${TARGET_WORKFLOW}" \
+              --branch "${TARGET_REF}" \
               --event workflow_dispatch \
               --created ">=${BEFORE}" \
               --limit 1 \
@@ -97,22 +132,95 @@ jobs:
           done
 
           if [ -z "${RUN_ID}" ]; then
-            echo "::error::Could not locate triggered run for ${{ matrix.repo }}@${{ matrix.ref }}"
+            REASON="Workflow dispatched, but could not locate the created run."
+            write_result
+            echo "::error::${REASON}"
             exit 1
           fi
 
-          RUN_URL="https://github.com/${{ matrix.repo }}/actions/runs/${RUN_ID}"
+          RUN_URL="https://github.com/${TARGET_REPO}/actions/runs/${RUN_ID}"
           echo "Watching run: ${RUN_URL}"
 
-          if gh run watch "${RUN_ID}" --repo "${{ matrix.repo }}" --exit-status; then
-            echo "✅ **${{ matrix.repo }}** (\`${{ matrix.ref }}\`) — Passed ([view run](${RUN_URL}))" >> "$GITHUB_STEP_SUMMARY"
+          if gh run watch "${RUN_ID}" --repo "${TARGET_REPO}" --exit-status; then
+            STATUS="passed"
+            REASON="All checks passed"
+            write_result
           else
-            echo "❌ **${{ matrix.repo }}** (\`${{ matrix.ref }}\`) — Failed ([view run](${RUN_URL}))" >> "$GITHUB_STEP_SUMMARY"
-            echo "<details><summary>Failed job log (last 80 lines)</summary>" >> "$GITHUB_STEP_SUMMARY"
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo '```text' >> "$GITHUB_STEP_SUMMARY"
-            gh run view "${RUN_ID}" --repo "${{ matrix.repo }}" --log-failed | tail -n 80 >> "$GITHUB_STEP_SUMMARY" || true
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            echo "</details>" >> "$GITHUB_STEP_SUMMARY"
+            STATUS="failed"
+            FAILED_JOBS=$(gh run view "${RUN_ID}" --repo "${TARGET_REPO}" --json jobs \
+              -q '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")' 2>/dev/null || true)
+            REASON="Remote CI failed${FAILED_JOBS:+ in: ${FAILED_JOBS}}"
+            LOG_EXCERPT=$(gh run view "${RUN_ID}" --repo "${TARGET_REPO}" --log-failed 2>&1 | tail -n 60 || true)
+            write_result
             exit 1
+          fi
+
+      - name: Upload check result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: downstream-result-${{ strategy.job-index }}
+          path: result.json
+          retention-days: 1
+
+  publish-report:
+    name: Publish compatibility report
+    needs: [check-downstream]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all check results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: downstream-result-*
+          path: results
+          merge-multiple: false
+
+      - name: Build consolidated Markdown report
+        shell: bash
+        run: |
+          python3 - <<'PY' > report.md
+          import glob, json
+
+          files = sorted(glob.glob("results/**/result.json", recursive=True))
+          rows = [json.load(open(p, encoding="utf-8")) for p in files]
+          rows.sort(key=lambda r: (r["repo"], r["ref"]))
+
+          print("<!-- downstream-compatibility-report -->")
+          print("## Downstream Compatibility Report\n")
+          print("| Repository | Branch | Status | Reason |")
+          print("| :--- | :--- | :--- | :--- |")
+          for r in rows:
+              icon = "✅ Passed" if r["status"] == "passed" else "❌ Failed"
+              link = f" ([view run]({r['run_url']}))" if r["run_url"] else ""
+              reason = r["reason"].replace("|", "\\|").strip()
+              print(f"| `{r['repo']}` | `{r['ref']}` | {icon} | {reason}{link} |")
+
+          failed = [r for r in rows if r["status"] != "passed" and r.get("log_excerpt")]
+          if failed:
+              print("\n### Failure Details\n")
+              for r in failed:
+                  print(f"<details><summary>❌ <code>{r['repo']}</code> (<code>{r['ref']}</code>) — log excerpt</summary>\n")
+                  print("```text")
+                  print(r["log_excerpt"].strip())
+                  print("```")
+                  print("\n</details>\n")
+          PY
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment consolidated report on PR
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          EXISTING_ID=$(gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+            --jq '.[] | select(.body | contains("<!-- downstream-compatibility-report -->")) | .id' | head -n 1)
+
+          if [ -n "${EXISTING_ID}" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/${EXISTING_ID}" \
+              -F body=@report.md > /dev/null
+          else
+            gh api -X POST "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+              -F body=@report.md > /dev/null
           fi
