@@ -54,6 +54,18 @@ jobs:
           - repo: Curso-de-Robotica-e-IA/RTA
             workflow: ci.yml
             ref: dev
+          - repo: Curso-de-Robotica-e-IA/gyroscope
+            workflow: ci.yml
+            ref: main
+          - repo: Curso-de-Robotica-e-IA/gyroscope
+            workflow: ci.yml
+            ref: dev
+          - repo: Curso-de-Robotica-e-IA/camera-mapping
+            workflow: ci.yml
+            ref: main
+          - repo: Curso-de-Robotica-e-IA/camera-mapping
+            workflow: ci.yml
+            ref: dev
           # Add more downstream repositories below:
           # - repo: Curso-de-Robotica-e-IA/<other-repo>
           #   workflow: ci.yml
