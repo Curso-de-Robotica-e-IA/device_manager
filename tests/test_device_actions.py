@@ -157,3 +157,54 @@ def test_device_actions_exact_commands_and_flags(
         FileNotFoundError, match=r'^File not found: missing\.apk$'
     ):
         actions.install_apk('missing.apk')
+
+
+def test_file_transfer_preserves_paths_with_spaces(tmp_path: Path) -> None:
+    recorded_args: list[list[str]] = []
+
+    class _RecordingGateway:
+        def run(self, args, **kwargs):  # type: ignore[no-untyped-def]
+            recorded_args.append(list(args))
+            return subprocess.CompletedProcess(
+                args=list(args),
+                returncode=0,
+                stdout='',
+                stderr='',
+            )
+
+    conn = MagicMock()
+    conn.validate_connection.return_value = True
+    conn.build_comm_uri.return_value = 'SER1'
+    actions = DeviceActions(conn, 'SER1', gateway=_RecordingGateway())
+
+    local_dest = tmp_path / 'Pasta de Producao' / 'capturas cts' / 'x.png'
+    remote_src = Path('/sdcard/my captures/screen 1.png')
+
+    actions.pull_file(remote_src, local_dest)
+    actions.push_file(str(local_dest), str(remote_src))
+    actions.remove_file(remote_src)
+
+    assert recorded_args[0] == [
+        'adb',
+        '-s',
+        'SER1',
+        'pull',
+        str(remote_src),
+        str(local_dest),
+    ]
+    assert recorded_args[1] == [
+        'adb',
+        '-s',
+        'SER1',
+        'push',
+        str(local_dest),
+        str(remote_src),
+    ]
+    assert recorded_args[2] == [
+        'adb',
+        '-s',
+        'SER1',
+        'shell',
+        'rm',
+        str(remote_src),
+    ]

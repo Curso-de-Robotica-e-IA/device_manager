@@ -1,3 +1,4 @@
+import shlex
 import subprocess
 from pathlib import Path
 from typing import Optional
@@ -203,7 +204,7 @@ class DeviceActions(BaseDeviceComponent):
     @require_connection(raise_on_disconnect=True)
     def remove_file(self, remote_path: Path) -> None:
         """Removes a file from the device."""
-        self._run_adb(f'rm {remote_path}')
+        self._run_adb(f'rm {shlex.quote(str(remote_path))}')
 
     def safe_screencap_bytes(self, *, raw: bool = False) -> bytes | None:
         """Takes a screenshot and returns image bytes in memory.
@@ -257,7 +258,10 @@ class DeviceActions(BaseDeviceComponent):
         remote_path: str,
     ) -> None:
         """Pushes a file from the local machine to the device."""
-        self._run_adb(f'push {local_path} {remote_path}', shell=False)
+        self._run_adb(
+            f'push {shlex.quote(str(local_path))} {shlex.quote(str(remote_path))}',
+            shell=False,
+        )
 
     @require_connection(raise_on_disconnect=True)
     def pull_file(
@@ -266,7 +270,10 @@ class DeviceActions(BaseDeviceComponent):
         local_path: Path,
     ) -> None:
         """Pulls a file from the device to the local machine."""
-        self._run_adb(f'pull {remote_path} {local_path}', shell=False)
+        self._run_adb(
+            f'pull {shlex.quote(str(remote_path))} {shlex.quote(str(local_path))}',
+            shell=False,
+        )
 
     @require_connection(raise_on_disconnect=True)
     def back(self) -> None:
