@@ -24,17 +24,13 @@ def test_qrcode_string_setter_rejects_non_string() -> None:
         qr.qrcode_string = 12345
 
 
-def test_qrcode_viewer_cli_and_cv_window(mocker: MockerFixture) -> None:
+def test_qrcode_viewer_cli_and_window(mocker: MockerFixture) -> None:
     qr = QRCode('data')
     mock_print = mocker.patch.object(qr.qrcode_object, 'print_ascii')
     show_qr_cli(qr.qrcode_object)
     mock_print.assert_called_once_with(tty=True)
 
-    mock_imshow = mocker.patch('cv2.imshow')
-    mock_wait = mocker.patch('cv2.waitKey')
-    mock_destroy = mocker.patch('cv2.destroyAllWindows')
+    mock_show = mocker.patch('PIL.Image.Image.show')
 
     show_qr_window(qr.qr_image, delay=10, size=200)
-    mock_imshow.assert_called_once()
-    mock_wait.assert_called_once_with(delay=10)
-    mock_destroy.assert_called_once()
+    mock_show.assert_called_once_with(title='QRCode')
