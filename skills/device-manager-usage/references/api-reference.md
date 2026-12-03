@@ -123,7 +123,7 @@ DeviceActions(
 | `set_accelerometer_rotation` | `(enable: bool) -> None` | `1` or `0` |
 | `set_android_setting` | `(setting_name: str, value: str, namespace: str = 'system') -> None` | `settings put <namespace> <setting_name> <value>` |
 | `start_getevent_process` | `() -> subprocess.Popen[str]` | Legacy `subprocess.Popen` for `getevent` |
-| `start_stream` | `(stream: AdbStreamSpec, *, timeout: float \| None = None) -> AdbStreamProcess` | Polymorphic `adbutils` streaming |
+| `start_stream` | `(stream: AdbStreamSpec, *, timeout: float \| None = None, pty: bool \| None = None) -> AdbStreamProcess` | Polymorphic `adbutils` streaming (`GETEVENT` uses `pty=True` by default) |
 
 ---
 

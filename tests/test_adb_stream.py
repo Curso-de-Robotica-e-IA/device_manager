@@ -102,6 +102,7 @@ def test_device_actions_start_stream_polymorphic_specs(
     fake_adb_conn = _make_fake_connection(lines=['ok\n'])
     fake_device = MagicMock()
     fake_device.shell.return_value = fake_adb_conn
+    fake_device.open_transport.return_value = fake_adb_conn
     fake_client = MagicMock()
     fake_client.device.return_value = fake_device
 
@@ -117,11 +118,44 @@ def test_device_actions_start_stream_polymorphic_specs(
     assert proc.command == expected_cmd
     assert proc._encoding == expected_encoding
     fake_client.device.assert_called_once_with(serial='SER-STREAM')
+    if getattr(spec, 'use_pty', False):
+        fake_device.open_transport.assert_called_once_with()
+        fake_adb_conn.send_command.assert_called_once_with(
+            f'shell,pty:{expected_cmd}'
+        )
+        fake_adb_conn.check_okay.assert_called_once_with()
+        fake_device.shell.assert_not_called()
+    else:
+        fake_device.shell.assert_called_once_with(
+            expected_cmd,
+            stream=True,
+            timeout=30.0,
+        )
+    fake_adb_conn.conn.settimeout.assert_called_once_with(30.0)
+
+
+def test_open_stream_pty_falls_back_to_shell_when_pty_rejected() -> None:
+    pty_conn = _make_fake_connection()
+    pty_conn.check_okay.side_effect = RuntimeError('shell,pty unsupported')
+    shell_conn = _make_fake_connection(lines=['event1\n'])
+
+    fake_device = MagicMock()
+    fake_device.open_transport.return_value = pty_conn
+    fake_device.shell.return_value = shell_conn
+    fake_client = MagicMock()
+    fake_client.device.return_value = fake_device
+
+    gw = AdbutilsAdbGateway(client=fake_client)
+    proc = gw.open_stream('SER-PTY', 'getevent -lt', timeout=10.0, pty=True)
+
+    assert isinstance(proc, AdbStreamProcess)
+    pty_conn.close.assert_called_once_with()
     fake_device.shell.assert_called_once_with(
-        expected_cmd,
+        'getevent -lt',
         stream=True,
-        timeout=30.0,
+        timeout=10.0,
     )
+    shell_conn.conn.settimeout.assert_called_once_with(10.0)
 
 
 def test_device_actions_start_stream_custom_class_fallback_and_errors(
@@ -157,6 +191,7 @@ def test_device_actions_start_stream_custom_class_fallback_and_errors(
         command='dumpsys battery',
         timeout=None,
         encoding='utf-8',
+        pty=False,
     )
 
     conn.validate_connection.return_value = False

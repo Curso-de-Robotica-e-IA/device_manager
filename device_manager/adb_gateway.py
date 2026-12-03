@@ -75,10 +75,32 @@ class AdbutilsAdbGateway:
         *,
         timeout: float | None = None,
         encoding: str | None = 'utf-8',
+        pty: bool = False,
     ) -> AdbStreamProcess:
-        """Open a persistent streaming ADB shell session via `adbutils`."""
+        """Open a persistent streaming ADB shell session via `adbutils`.
+
+        When `pty=True` (e.g. for `getevent`), requests an explicit PTY
+        (`shell,pty:<command>`) to enforce line-buffered output on the device,
+        falling back to `device.shell(..., stream=True)` if unsupported.
+        """
         device = self._get_client().device(serial=serial)
-        conn = device.shell(command, stream=True, timeout=timeout)
+        conn: Any = None
+        if pty and hasattr(device, 'open_transport'):
+            try:
+                conn = device.open_transport()
+                conn.send_command(f'shell,pty:{command}')
+                conn.check_okay()
+            except Exception:  # noqa: BLE001
+                if conn is not None:
+                    conn.close()
+                conn = None
+
+        if conn is None:
+            conn = device.shell(command, stream=True, timeout=timeout)
+
+        if timeout is not None and hasattr(conn, 'conn'):
+            conn.conn.settimeout(timeout)
+
         return AdbStreamProcess(conn, command=command, encoding=encoding)
 
     def run(

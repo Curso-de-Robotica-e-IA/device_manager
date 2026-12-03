@@ -382,6 +382,7 @@ class DeviceActions(BaseDeviceComponent):
         stream: AdbStreamSpec,
         *,
         timeout: float | None = None,
+        pty: bool | None = None,
     ) -> AdbStreamProcess:
         """Start a generic ADB shell streaming session via `adbutils`.
 
@@ -392,6 +393,7 @@ class DeviceActions(BaseDeviceComponent):
         if not isinstance(stream, AdbStreamSpec):
             raise TypeError('stream must implement AdbStreamSpec.')
 
+        use_pty = pty if pty is not None else getattr(stream, 'use_pty', False)
         gateway = (
             self._gateway
             if isinstance(self._gateway, AdbutilsAdbGateway)
@@ -402,4 +404,5 @@ class DeviceActions(BaseDeviceComponent):
             command=stream.build_command(),
             timeout=timeout,
             encoding=stream.default_encoding,
+            pty=use_pty,
         )

@@ -32,6 +32,7 @@ class AdbStreamProcess:
         encoding = self._encoding or 'utf-8'
         with self._connection.conn.makefile(
             'r',
+            buffering=1,
             encoding=encoding,
             errors='replace',
         ) as reader:

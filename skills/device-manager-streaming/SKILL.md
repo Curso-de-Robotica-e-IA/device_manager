@@ -28,19 +28,19 @@ class AdbStreamSpec(Protocol):
     def default_encoding(self) -> str | None: ...
 ```
 
-`DeviceActions.start_stream(stream: AdbStreamSpec, *, timeout: float | None = None) -> AdbStreamProcess` has **zero conditionals on stream types**: it validates `isinstance(stream, AdbStreamSpec)` and delegates directly to `stream.build_command()` and `stream.default_encoding`.
+`DeviceActions.start_stream(stream: AdbStreamSpec, *, timeout: float | None = None, pty: bool | None = None) -> AdbStreamProcess` has **zero conditionals on stream types**: it validates `isinstance(stream, AdbStreamSpec)` and delegates directly to `stream.build_command()`, `stream.default_encoding`, and `getattr(stream, 'use_pty', False)` (overridable via `pty=`). When `pty=True`, `AdbutilsAdbGateway.open_stream()` requests `shell,pty:<cmd>` via `device.open_transport()` for line-buffered output (with automatic fallback to `device.shell(..., stream=True)`).
 
 ### Built-in Presets (`AdbStreamCommand`)
 
-| Preset | `build_command()` | `default_encoding` | Typical Use |
-| :--- | :--- | :--- | :--- |
-| `AdbStreamCommand.GETEVENT` | `getevent -lt` | `'utf-8'` | Real-time touchscreen / input events |
-| `AdbStreamCommand.LOGCAT` | `logcat` | `'utf-8'` | Android system & application logs |
-| `AdbStreamCommand.DMESG` | `dmesg -w` | `'utf-8'` | Live kernel ring-buffer messages |
-| `AdbStreamCommand.TOP` | `top -b` | `'utf-8'` | Batch-mode CPU & process telemetry |
-| `AdbStreamCommand.SCREENRECORD` | `screenrecord --output-format=h264 -` | `None` (binary) | Raw H.264 video stream over stdout |
+| Preset | `build_command()` | `default_encoding` | `use_pty` | Typical Use |
+| :--- | :--- | :--- | :--- | :--- |
+| `AdbStreamCommand.GETEVENT` | `getevent -lt` | `'utf-8'` | `True` | Real-time touchscreen / input events (line-buffered PTY) |
+| `AdbStreamCommand.LOGCAT` | `logcat` | `'utf-8'` | `False` | Android system & application logs |
+| `AdbStreamCommand.DMESG` | `dmesg -w` | `'utf-8'` | `False` | Live kernel ring-buffer messages |
+| `AdbStreamCommand.TOP` | `top -b` | `'utf-8'` | `False` | Batch-mode CPU & process telemetry |
+| `AdbStreamCommand.SCREENRECORD` | `screenrecord --output-format=h264 -` | `None` (binary) | `False` | Raw H.264 video stream over stdout |
 
-Every preset exposes `.with_args(*args: str) -> CustomAdbStream`, preserving the preset's `default_encoding` while appending extra CLI flags.
+Every preset exposes `.with_args(*args: str) -> CustomAdbStream`, preserving both `default_encoding` and `use_pty` while appending extra CLI flags.
 
 ---
 
@@ -79,7 +79,7 @@ with actions.start_stream(AdbStreamCommand.SCREENRECORD) as stream:
 ```
 
 ### D. Ad-Hoc Custom Commands (`CustomAdbStream`)
-`CustomAdbStream(command: str, encoding: str | None = 'utf-8')` is a frozen dataclass implementing `AdbStreamSpec`. It validates `command` in `__post_init__` (raises `ValueError` on empty/whitespace strings):
+`CustomAdbStream(command: str, encoding: str | None = 'utf-8', pty: bool = False)` is a frozen dataclass implementing `AdbStreamSpec`. It validates `command` in `__post_init__` (raises `ValueError` on empty/whitespace strings):
 
 ```python
 from device_manager.enumerations.adb_stream import CustomAdbStream
