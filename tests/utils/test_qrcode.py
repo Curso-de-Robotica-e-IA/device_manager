@@ -32,5 +32,5 @@ def test_qrcode_viewer_cli_and_window(mocker: MockerFixture) -> None:
 
     mock_show = mocker.patch('PIL.Image.Image.show')
 
-    show_qr_window(qr.qr_image, delay=10, size=200)
+    show_qr_window(qr.qr_image, size=200)
     mock_show.assert_called_once_with(title='QRCode')

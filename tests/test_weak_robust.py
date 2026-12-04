@@ -764,8 +764,6 @@ def test_qrcode_viewer_and_util_functions_exact_defaults(mocker) -> None:
     import string
     from unittest.mock import MagicMock
 
-    import numpy as np
-
     from device_manager.cli.qrcode_viewer import show_qr_cli, show_qr_window
     from device_manager.utils.util_functions import create_password, grep
 
@@ -775,20 +773,16 @@ def test_qrcode_viewer_and_util_functions_exact_defaults(mocker) -> None:
 
     qr_img = MagicMock()
     qr_img.save.side_effect = lambda buf: buf.write(b'\x01\x02\x03')
-    mock_cv = mocker.patch('device_manager.cli.qrcode_viewer.cv')
-    mock_cv.IMREAD_COLOR = 1
-    mock_cv.imdecode.return_value = 'decoded'
-    mock_cv.resize.return_value = 'resized'
+    mock_opened_img = MagicMock()
+    mock_resized_img = MagicMock()
+    mock_opened_img.resize.return_value = mock_resized_img
+    mock_open = mocker.patch('device_manager.cli.qrcode_viewer.Image.open')
+    mock_open.return_value.__enter__.return_value = mock_opened_img
 
     show_qr_window(qr_img)
-    imdecode_args = mock_cv.imdecode.call_args.args
-    assert isinstance(imdecode_args[0], np.ndarray)
-    assert imdecode_args[0].dtype == np.uint8
-    assert imdecode_args[1] == 1
-    mock_cv.resize.assert_called_once_with('decoded', (400, 400))
-    mock_cv.imshow.assert_called_once_with('QRCode', 'resized')
-    mock_cv.waitKey.assert_called_once_with(delay=0)
-    mock_cv.destroyAllWindows.assert_called_once()
+    mock_open.assert_called_once()
+    mock_opened_img.resize.assert_called_once_with((400, 400))
+    mock_resized_img.show.assert_called_once_with(title='QRCode')
 
     pwd = create_password()
     assert len(pwd) == 8
