@@ -66,6 +66,12 @@ jobs:
           - repo: Curso-de-Robotica-e-IA/camera-mapping
             workflow: ci.yml
             ref: dev
+          - repo: Curso-de-Robotica-e-IA/saf-backend
+            workflow: ci.yml
+            ref: main
+          - repo: Curso-de-Robotica-e-IA/saf-backend
+            workflow: ci.yml
+            ref: develop
           # Add more downstream repositories below:
           # - repo: Curso-de-Robotica-e-IA/<other-repo>
           #   workflow: ci.yml
