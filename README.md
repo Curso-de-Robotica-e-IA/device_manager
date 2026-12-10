@@ -130,8 +130,8 @@ with DeviceManager() as dm:
     actions.click_by_text("Allow", exact=True)
     actions.swipe(500, 1500, 500, 400, time=300)
 
-    actions.open_app("com.android.settings")
-    actions.close_app("com.android.settings")
+    actions.open_app("com.android.settings/.Settings")
+    actions.close_app("com.android.settings/.Settings")
 ```
 
 ### 5. Fast Screenshots (JPEG & PNG)
@@ -200,7 +200,7 @@ with DeviceManager() as dm:
         threading.Thread(target=reader, args=(stream,), daemon=True).start()
         threading.Thread(target=printer, daemon=True).start()
 
-        actions.open_app("com.android.settings")
+        actions.open_app("com.android.settings/.Settings")
         time.sleep(3)
         stream.terminate()
 ```
