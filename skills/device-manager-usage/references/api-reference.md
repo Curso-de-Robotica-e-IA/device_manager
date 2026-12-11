@@ -68,11 +68,11 @@ DeviceInfo(
 | `screen_state` | property | `tuple[bool, bool]` | `(is_screen_on, is_device_locked)` in 1 ADB call |
 | `screen_gui_xml` | property | `str \| None` | Resident `dm_ui_dump.dex` via `NativeResidentUiBackend` (API 21+; raises `UnsupportedAndroidVersionError` on API < 21) |
 | `get_properties(extra_keys=None, refresh=False)` | method | `dict[str, str]` | Keys: `serial_number`, `brand`, `model`, `android_version`; cached when `extra_keys is None` |
-| `screen_dimensions` | property | `tuple[int, int]` | `(width, height)`, cached on instance |
+| `screen_dimensions` | property | `tuple[int, int]` | `(width, height)`, cached on instance (create a new `DeviceInfo` to re-read) |
 | `display_orientation` | property | `str` | `'Portrait'`, `'Landscape'`, `'Reverse Portrait'`, `'Reverse Landscape'`; raises `DeviceDisconnectedError` |
 | `get_device_model(refresh=False)` | method | `str` | `'<brand> <model>'` or `'unknown'` |
 | `installed_apps` | property | `list[str]` | Package names |
-| `is_app_installed(package_name)` | method | `bool` | Validates connection first |
+| `is_app_installed(package_name)` | method | `bool` | Validates connection first; returns `False` when disconnected; checks against `installed_apps` |
 | `is_app_running(package_name)` | method | `bool` | Checks `pidof <package_name>` |
 | `get_app_path(package_name)` | method | `str \| None` | APK path via `pm path` |
 | `app(package)` | method | `AppInfo` | Per-app info helper (`device_manager.infos.app.AppInfo`) |
@@ -139,7 +139,7 @@ DeviceActions(
 - `take_picture() -> None` (`KEYCODE_ENTER`)
 - `clear_pictures(source: str | Path | None = '/sdcard/DCIM/Camera/*') -> None`
 - `pull_pictures(destination: str | Path, amount: int = 1) -> None`
-- `pull_picture_by_name(image_name: str, destination: str | Path, source: str | Path = Path('/sdcard/DCIM/Camera')) -> None`
+- `pull_picture_by_name(image_name: str, destination: str | Path, source: str | Path = Path('/sdcard/DCIM/Camera')) -> None` — `source` may be `str`/`Path`; the remote device path is always normalized to POSIX, including on Windows hosts.
 
 ---
 

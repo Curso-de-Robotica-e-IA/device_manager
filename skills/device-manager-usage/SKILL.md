@@ -85,7 +85,7 @@ reset_device_manager()
 screen_on, is_locked = info.screen_state
 
 # Static metadata (get_properties/get_device_model cache; pass refresh=True to bypass cache)
-width, height = info.screen_dimensions        # property, cached after first read
+width, height = info.screen_dimensions        # property, cached
 props = info.get_properties()                 # method: {'serial_number', 'brand', 'model', 'android_version'}
 model = info.get_device_model()               # method
 orientation = info.display_orientation        # property
@@ -148,7 +148,7 @@ cam = actions.camera
 cam.open()                        # STILL_IMAGE_CAMERA intent (not open_camera!)
 cam.take_picture()                # KEYCODE_ENTER
 cam.pull_pictures('./shots', amount=1)
-cam.pull_picture_by_name('IMG_001.jpg', './shots')
+cam.pull_picture_by_name('IMG_001.jpg', './shots')  # remote path normalized to POSIX (Windows-safe)
 cam.clear_pictures()              # default: '/sdcard/DCIM/Camera/*'
 cam.close()
 ```

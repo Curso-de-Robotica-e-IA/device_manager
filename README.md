@@ -117,7 +117,7 @@ with DeviceManager() as dm:
 
     print(info.serial_number)
     print(info.get_properties())          # serial_number, brand, model, android_version
-    print(info.screen_dimensions)         # (width, height), cached after first read
+    print(info.screen_dimensions)         # (width, height), cached
     print(info.display_orientation)       # 'Portrait' | 'Landscape' | ...
     print(info.screen_state)              # (is_screen_on, is_device_locked)
     print(info.actual_activity)           # top resumed activity or None

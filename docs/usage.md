@@ -161,10 +161,12 @@ cam = actions.camera
 cam.open()                        # STILL_IMAGE_CAMERA intent
 cam.take_picture()                # KEYCODE_ENTER
 cam.pull_pictures('./shots', amount=1)
-cam.pull_picture_by_name('IMG_001.jpg', './shots')
+cam.pull_picture_by_name('IMG_001.jpg', './shots')  # remote path is normalized to POSIX
 cam.clear_pictures()              # default: '/sdcard/DCIM/Camera/*'
 cam.close()
 ```
+
+> `pull_picture_by_name()` accepts `source` as `str` or `Path` and always builds the on-device path as POSIX, so it works correctly when the host runs Windows.
 
 ```python title='Files' linenums='1'
 actions.push_file('local.apk', '/sdcard/Download/local.apk')
