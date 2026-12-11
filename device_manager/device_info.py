@@ -178,9 +178,9 @@ class DeviceInfo(BaseDeviceComponent):
         return props
 
     @property
-    def screen_dimensions(self, refresh: bool = False) -> tuple[int, int]:
+    def screen_dimensions(self) -> tuple[int, int]:
         """Gets the dimensions of the device screen (cached on the instance)."""
-        if not refresh and self._cached_screen_dimensions is not None:
+        if self._cached_screen_dimensions is not None:
             return self._cached_screen_dimensions
         output = self._query_adb('wm size')
         if output is None:
@@ -259,7 +259,7 @@ class DeviceInfo(BaseDeviceComponent):
         if output is None:
             return None
         return parse_app_path(output)
-    
+
     @property
     def location_mode(self) -> str | None:
         """Return the current location mode reported by the device.
