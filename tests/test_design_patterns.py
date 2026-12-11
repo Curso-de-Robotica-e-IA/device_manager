@@ -55,7 +55,7 @@ def test_adb_gateway_dependency_injection() -> None:
     conn.build_comm_uri.return_value = 'emulator-5554'
     conn.validate_connection.return_value = True
     info = DeviceInfo(conn, 'emulator-5554', gateway=gateway)
-    assert info.is_screen_on() is True
+    assert info.is_screen_on is True
 
 
 def test_connection_strategy_resolution() -> None:
@@ -223,7 +223,7 @@ def test_device_info_native_xml_via_injected_gateway() -> None:
     ui_backend.dump_xml.return_value = '<?xml version="1.0"?><hierarchy />'
     info = DeviceInfo(conn, 'emulator-5554', ui_backend=ui_backend)
 
-    assert info.get_screen_gui_xml() == '<?xml version="1.0"?><hierarchy />'
+    assert info.screen_gui_xml == '<?xml version="1.0"?><hierarchy />'
 
 
 def test_usb_scanner_accepts_injected_gateway() -> None:

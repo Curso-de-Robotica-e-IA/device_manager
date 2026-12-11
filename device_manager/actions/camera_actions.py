@@ -160,7 +160,10 @@ class CameraActions(BaseDeviceComponent):
         destination_dir = self._verify_path_exists_and_create_if_not(
             destination
         )
-        remote_path = (PurePosixPath(source) / image_name).as_posix()
+        source_posix = (
+            source.as_posix() if isinstance(source, Path) else str(source)
+        )
+        remote_path = (PurePosixPath(source_posix) / image_name).as_posix()
         local_path = str((destination_dir / image_name).resolve())
 
         if not self.validate_connection():

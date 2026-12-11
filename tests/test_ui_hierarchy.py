@@ -89,7 +89,7 @@ def test_device_info_uses_resident_ui_backend_by_default() -> None:
         '<?xml version="1.0"?><hierarchy><node text="Fast"/></hierarchy>'
     )
     info = DeviceInfo(conn, 'SER1', ui_backend=backend)
-    assert info.get_screen_gui_xml() == (
+    assert info.screen_gui_xml == (
         '<?xml version="1.0"?><hierarchy><node text="Fast"/></hierarchy>'
     )
     backend.dump_xml.assert_called_once_with('SER1')

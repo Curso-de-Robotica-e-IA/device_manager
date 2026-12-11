@@ -349,15 +349,17 @@ def test_usb_strategy_validate_passes_exact_serial() -> None:
 
 
 @pytest.mark.parametrize(
-    ('mdns_status', 'adb_connected'),
+    ('mdns_status', 'adb_connected', 'expected_result'),
     [
         pytest.param(
             ConnectionInfoStatus.UPDATED,
+            False,
             False,
             id='updated_but_adb_disconnected',
         ),
         pytest.param(
             ConnectionInfoStatus.CHANGED,
+            True,
             True,
             id='changed_but_adb_connected',
         ),
@@ -366,6 +368,7 @@ def test_usb_strategy_validate_passes_exact_serial() -> None:
 def test_wifi_strategy_validate_single_fault_no_reconnect(
     mdns_status: ConnectionInfoStatus,
     adb_connected: bool,
+    expected_result: bool,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     import logging
@@ -389,20 +392,24 @@ def test_wifi_strategy_validate_single_fault_no_reconnect(
     ):
         result = WifiConnectionStrategy().validate(connector, svc)
 
-    assert result is False
-    connector.connection.check_wireless_adb_service_for.assert_called_once_with(
-        svc
-    )
+    assert result is expected_result
+    connector.establish_first_connection.assert_not_called()
     connector.connection.check_devices_adb_connection.assert_called_once_with(
         '10.0.0.1:5555'
     )
-    connector.establish_first_connection.assert_not_called()
-    expected_msg = (
-        'Wi-Fi validation failed (no reconnect): '
-        f'serial=WIFI-1 uri=10.0.0.1:5555 mdns_status={mdns_status.name} '
-        f'adb_connected={adb_connected}'
-    )
-    assert any(r.message == expected_msg for r in caplog.records)
+    if adb_connected:
+        connector.connection.check_wireless_adb_service_for.assert_not_called()
+        assert not caplog.records
+    else:
+        connector.connection.check_wireless_adb_service_for.assert_called_once_with(
+            svc
+        )
+        expected_msg = (
+            'Wi-Fi validation failed (no reconnect): '
+            f'serial=WIFI-1 uri=10.0.0.1:5555 mdns_status={mdns_status.name} '
+            f'adb_connected={adb_connected}'
+        )
+        assert any(r.message == expected_msg for r in caplog.records)
 
 
 def test_wifi_strategy_validate_force_reconnect_logs_exact_warning(

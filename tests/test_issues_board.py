@@ -201,7 +201,7 @@ def test_find_text_bounds_center_and_click_by_text(
 # ============================================================================
 # Issue #6: Resident DEX UI hierarchy XML (without uiautomator2)
 # ============================================================================
-def test_device_info_native_get_screen_gui_xml() -> None:
+def test_device_info_native_screen_gui_xml() -> None:
     import xml.etree.ElementTree as ET
 
     from device_manager.utils.adb_parsers import extract_ui_hierarchy_xml
@@ -213,10 +213,10 @@ def test_device_info_native_get_screen_gui_xml() -> None:
     ui_backend = MagicMock()
     ui_backend.dump_xml.return_value = '<?xml version="1.0"?><hierarchy/>'
     info = DeviceInfo(conn, 'SER1', ui_backend=ui_backend)
-    assert info.get_screen_gui_xml() == '<?xml version="1.0"?><hierarchy/>'
+    assert info.screen_gui_xml == '<?xml version="1.0"?><hierarchy/>'
 
     ui_backend.dump_xml.return_value = None
-    assert info.get_screen_gui_xml() is None
+    assert info.screen_gui_xml is None
 
     # extract_ui_hierarchy_xml strips trailing status text cleanly
     raw = (

@@ -62,50 +62,50 @@ def test_benchmark_01_device_manager(
     assert 'serial_number' in props
 
     width, height = benchmark_recorder.measure(
-        'DeviceInfo.get_screen_dimensions',
-        info.get_screen_dimensions,
+        'DeviceInfo.screen_dimensions',
+        lambda: info.screen_dimensions,
         backend='device_manager',
     )
     assert width > 0
     assert height > 0
 
     benchmark_recorder.measure(
-        'DeviceInfo.get_display_orientation',
-        info.get_display_orientation,
+        'DeviceInfo.display_orientation',
+        lambda: info.display_orientation,
         backend='device_manager',
     )
     benchmark_recorder.measure(
         'DeviceInfo.is_screen_on',
-        info.is_screen_on,
+        lambda: info.is_screen_on,
         backend='device_manager',
     )
     benchmark_recorder.measure(
         'DeviceInfo.is_device_locked',
-        info.is_device_locked,
+        lambda: info.is_device_locked,
         backend='device_manager',
     )
     benchmark_recorder.measure(
-        'DeviceInfo.get_screen_state',
-        info.get_screen_state,
+        'DeviceInfo.screen_state',
+        lambda: info.screen_state,
         backend='device_manager',
     )
     benchmark_recorder.measure(
         'DeviceInfo.actual_activity',
-        info.actual_activity,
+        lambda: info.actual_activity,
         backend='device_manager',
     )
 
-    info.get_screen_gui_xml()  # warm up resident app_process
+    _ = info.screen_gui_xml  # warm up resident app_process
     xml = benchmark_recorder.measure(
-        'DeviceInfo.get_screen_gui_xml',
-        info.get_screen_gui_xml,
+        'DeviceInfo.screen_gui_xml',
+        lambda: info.screen_gui_xml,
         backend='device_manager',
     )
     assert xml is None or isinstance(xml, str)
 
     benchmark_recorder.measure(
-        'DeviceInfo.list_installed_all_apps',
-        info.list_installed_all_apps,
+        'DeviceInfo.installed_apps',
+        lambda: info.installed_apps,
         backend='device_manager',
     )
     benchmark_recorder.measure(
@@ -119,18 +119,18 @@ def test_benchmark_01_device_manager(
         backend='device_manager',
     )
     benchmark_recorder.measure(
-        'DeviceInfo.get_location_mode',
-        info.get_location_mode,
+        'DeviceInfo.location_mode',
+        lambda: info.location_mode,
         backend='device_manager',
     )
     benchmark_recorder.measure(
         'DeviceInfo.is_stay_awake_enabled',
-        info.is_stay_awake_enabled,
+        lambda: info.is_stay_awake_enabled,
         backend='device_manager',
     )
     benchmark_recorder.measure(
         'DeviceInfo.is_airplane_mode_enabled',
-        info.is_airplane_mode_enabled,
+        lambda: info.is_airplane_mode_enabled,
         backend='device_manager',
     )
 
@@ -208,7 +208,7 @@ def test_benchmark_01_device_manager(
     )
     actions.remove_file(remote_txt)  # type: ignore[arg-type]
 
-    orig_stay_awake = info.is_stay_awake_enabled()
+    orig_stay_awake = info.is_stay_awake_enabled
     benchmark_recorder.measure(
         'DeviceActions.set_stay_awake',
         lambda: actions.set_stay_awake(orig_stay_awake),

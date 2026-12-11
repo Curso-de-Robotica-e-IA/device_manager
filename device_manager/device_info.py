@@ -52,19 +52,17 @@ class DeviceInfo(BaseDeviceComponent):
 
     Properties:
         - `serial_number` (str): The serial number associated with the device.
-
-    Methods:
-        actual_activity() -> str:
-            Checks the device connection and executes an ADB command to obtain
-            information about the top resumed activity from the Android
-            activity manager. The output is captured and returned as a string.
-        is_screen_on() -> bool:
-            Checks if the associated device screen is on.
-        is_device_locked() -> bool:
-            Checks if the associated device is locked.
-        get_screen_gui_xml() -> str:
-            Retrieves the .xml that represents the current state of the device
-            screen.
+        - `actual_activity` (str | None): The currently resumed activity.
+        - `is_screen_on` (bool): Whether the device screen is on.
+        - `is_device_locked` (bool): Whether the device is locked.
+        - `screen_state` (tuple[bool, bool]): `(is_screen_on, is_device_locked)`.
+        - `screen_gui_xml` (str | None): The UI hierarchy XML of the current screen.
+        - `screen_dimensions` (tuple[int, int]): The device screen size.
+        - `display_orientation` (str): The current display orientation.
+        - `installed_apps` (list[str]): Installed application package names.
+        - `location_mode` (str | None): The current location mode.
+        - `is_stay_awake_enabled` (bool): Whether "Stay Awake" is enabled.
+        - `is_airplane_mode_enabled` (bool): Whether airplane mode is enabled.
     """
 
     def __init__(
@@ -243,7 +241,7 @@ class DeviceInfo(BaseDeviceComponent):
             self._serial_number,
             force_reconnect=True,
         ):
-            installed_apps = self.list_installed_all_apps()
+            installed_apps = self.installed_apps
             return package_name in installed_apps
         return False
 

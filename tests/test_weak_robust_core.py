@@ -239,17 +239,17 @@ def test_device_info_disconnected_weak_robust_invalid() -> None:
     )
 
     info = DeviceInfo(conn, 'emulator-5554', gateway=gw)
-    assert info.actual_activity() is None
+    assert info.actual_activity is None
     assert isinstance(info.app('com.example'), AppInfo)
 
     with pytest.raises(UnexpectedAdbOutputError, match='Unexpected output'):
-        info.is_screen_on()
+        _ = info.is_screen_on
     with pytest.raises(UnexpectedAdbOutputError, match='Unexpected output'):
-        info.is_device_locked()
+        _ = info.is_device_locked
     with pytest.raises(UnexpectedAdbOutputError, match='Unexpected output'):
         info.get_properties()
     with pytest.raises(UnexpectedAdbOutputError, match='Unexpected output'):
-        info.get_screen_dimensions()
+        _ = info.screen_dimensions
 
 
 # ============================================================================
@@ -428,11 +428,11 @@ def test_weak_robust_remaining_branches_sync(
     actions = DeviceActions(conn, 'emulator-5554')
     actions.install_apk(str(apk_file))
 
-    # 8. DeviceInfo.get_screen_gui_xml when ui_backend returns None -> None
+    # 8. DeviceInfo.screen_gui_xml when ui_backend returns None -> None
     empty_ui = MagicMock()
     empty_ui.dump_xml.return_value = None
     info = DeviceInfo(conn, 'emulator-5554', ui_backend=empty_ui)
-    assert info.get_screen_gui_xml() is None
+    assert info.screen_gui_xml is None
 
     # 9. DeviceManager._register_device (already registered) & disconnect_devices (still in connection_info)
     mocker.patch('device_manager.manager.check_adb_dependencies_version')

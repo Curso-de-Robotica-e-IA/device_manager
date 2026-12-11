@@ -34,30 +34,30 @@ def test_device_info_core_queries(
     mock_exec.return_value = _cp(
         '  mCurrentFocus=Window{abc com.example.app/com.example.Main}'
     )
-    assert info.actual_activity() == 'com.example.app/com.example.Main'
+    assert info.actual_activity == 'com.example.app/com.example.Main'
 
     mock_exec.return_value = _cp('nothing here')
-    assert info.actual_activity() == 'No activity'
+    assert info.actual_activity == 'No activity'
 
     mock_exec.return_value = _cp('  mScreenOn=true\n')
-    assert info.is_screen_on() is True
+    assert info.is_screen_on is True
 
     mock_exec.return_value = _cp('  mScreenOn=false\n')
-    assert info.is_screen_on() is False
+    assert info.is_screen_on is False
 
     mock_exec.return_value = _cp('no screen line')
     with pytest.raises(ValueError, match='Unexpected output'):
-        info.is_screen_on()
+        _ = info.is_screen_on
 
     mock_exec.return_value = _cp('  mScreenLocked=true\n')
-    assert info.is_device_locked() is True
+    assert info.is_device_locked is True
 
     mock_exec.return_value = _cp('  mScreenLocked=false\n')
-    assert info.is_device_locked() is False
+    assert info.is_device_locked is False
 
     mock_exec.return_value = _cp('no lock line')
     with pytest.raises(ValueError, match='Unexpected output'):
-        info.is_device_locked()
+        _ = info.is_device_locked
 
 
 def test_device_info_properties_dimensions_and_settings(
@@ -82,39 +82,39 @@ def test_device_info_properties_dimensions_and_settings(
     assert props['ro.custom.key'] == 'custom_val'
 
     mock_exec.return_value = _cp('Physical size: 1080x2400\n')
-    assert info.get_screen_dimensions() == (1080, 2400)
+    assert info.screen_dimensions == (1080, 2400)
 
     mock_exec.return_value = _cp('  mCurrentOrientation=1\n')
-    assert info.get_display_orientation() == 'Landscape'
+    assert info.display_orientation == 'Landscape'
 
     mock_exec.return_value = _cp('package:com.a\npackage:com.b\n')
-    assert info.list_installed_all_apps() == ['com.a', 'com.b']
+    assert info.installed_apps == ['com.a', 'com.b']
     assert info.is_app_installed('com.a') is True
 
     mock_exec.return_value = _cp('package:/data/app/com.a/base.apk\n')
     assert info.get_app_path('com.a') == '/data/app/com.a/base.apk'
 
     mock_exec.return_value = _cp('3\n')
-    assert info.get_location_mode() == 'High Accuracy'
+    assert info.location_mode == 'High Accuracy'
 
     mock_exec.return_value = _cp('3\n')
-    assert info.is_stay_awake_enabled() is True
+    assert info.is_stay_awake_enabled is True
 
     mock_exec.return_value = _cp('1\n')
-    assert info.is_airplane_mode_enabled() is True
+    assert info.is_airplane_mode_enabled is True
 
     mock_connection.validate_connection.return_value = False
     mock_exec.return_value = subprocess.CompletedProcess(
         args=[], returncode=1, stdout=''
     )
     with pytest.raises(ConnectionError):
-        info.get_display_orientation()
-    assert info.list_installed_all_apps() == []
+        _ = info.display_orientation
+    assert info.installed_apps == []
     assert info.is_app_installed('com.a') is False
     assert info.get_app_path('com.a') is None
-    assert info.get_location_mode() is None
-    assert info.is_stay_awake_enabled() is False
-    assert info.is_airplane_mode_enabled() is False
+    assert info.location_mode is None
+    assert info.is_stay_awake_enabled is False
+    assert info.is_airplane_mode_enabled is False
 
 
 def test_device_info_try_first_retry_cache_and_screen_state(
@@ -131,7 +131,7 @@ def test_device_info_try_first_retry_cache_and_screen_state(
         subprocess.CompletedProcess(args=[], returncode=1, stdout=''),
         _cp('  mScreenOn=true\n  mScreenLocked=false\n'),
     ]
-    assert info.get_screen_state() == (True, False)
+    assert info.screen_state == (True, False)
     mock_connection.validate_connection.assert_called_once_with(
         'SER123', force_reconnect=True
     )
@@ -143,9 +143,9 @@ def test_device_info_try_first_retry_cache_and_screen_state(
         args=[], returncode=1, stdout=''
     )
     with pytest.raises(ValueError, match='Unexpected output'):
-        info.get_screen_state()
+        _ = info.screen_state
 
-    # Caching for get_properties and get_screen_dimensions + refresh=True
+    # Caching for get_properties and screen_dimensions
     mock_connection.validate_connection.return_value = True
     mock_exec.return_value = _cp(
         '[ro.serialno]: [SER123]\n'
@@ -163,11 +163,9 @@ def test_device_info_try_first_retry_cache_and_screen_state(
 
     mock_exec.return_value = _cp('Physical size: 1080x2400\n')
     mock_exec.reset_mock()
-    assert info.get_screen_dimensions() == (1080, 2400)
-    assert info.get_screen_dimensions() == (1080, 2400)
+    assert info.screen_dimensions == (1080, 2400)
+    assert info.screen_dimensions == (1080, 2400)
     assert mock_exec.call_count == 1
-    assert info.get_screen_dimensions(refresh=True) == (1080, 2400)
-    assert mock_exec.call_count == 2
 
 
 def test_safe_screencap_bytes_try_first(
@@ -219,7 +217,7 @@ def test_device_info_exact_commands_and_fallbacks(
         ),
     )
 
-    assert info.get_screen_gui_xml() == '<?xml version="1.0"?><hierarchy/>'
+    assert info.screen_gui_xml == '<?xml version="1.0"?><hierarchy/>'
     ui_backend.dump_xml.assert_called_once_with('SER1')
 
     assert info.get_touchscreen_info() == TouchscreenInfo(
@@ -282,22 +280,22 @@ def test_device_info_all_query_commands_and_retry_failure(
     mock_exec.side_effect = None
     cases = [
         (
-            info.actual_activity,
+            lambda: info.actual_activity,
             'dumpsys activity activities',
             '  mCurrentFocus=Window{a com.x/.Y}\n',
         ),
         (
-            info.is_screen_on,
+            lambda: info.is_screen_on,
             'dumpsys deviceidle',
             '  mScreenOn=true\n',
         ),
         (
-            info.is_device_locked,
+            lambda: info.is_device_locked,
             'dumpsys deviceidle',
             '  mScreenLocked=false\n',
         ),
         (
-            info.get_screen_state,
+            lambda: info.screen_state,
             'dumpsys deviceidle',
             '  mScreenOn=true\n  mScreenLocked=false\n',
         ),
@@ -307,17 +305,17 @@ def test_device_info_all_query_commands_and_retry_failure(
             '[ro.serialno]: [S]\n[ro.product.manufacturer]: [B]\n[ro.product.model]: [M]\n[ro.build.version.release]: [14]\n',
         ),
         (
-            lambda: info.get_screen_dimensions(refresh=True),
+            lambda: info.screen_dimensions,
             'wm size',
             'Physical size: 1080x2400\n',
         ),
         (
-            info.get_display_orientation,
+            lambda: info.display_orientation,
             'dumpsys display',
             '  mCurrentOrientation=0\n',
         ),
         (
-            info.list_installed_all_apps,
+            lambda: info.installed_apps,
             'pm list packages',
             'package:com.a\n',
         ),
@@ -332,17 +330,17 @@ def test_device_info_all_query_commands_and_retry_failure(
             'package:/data/a.apk\n',
         ),
         (
-            info.get_location_mode,
+            lambda: info.location_mode,
             'settings get secure location_mode',
             '3\n',
         ),
         (
-            info.is_stay_awake_enabled,
+            lambda: info.is_stay_awake_enabled,
             'settings get global stay_on_while_plugged_in',
             ' 0 \n',
         ),
         (
-            info.is_airplane_mode_enabled,
+            lambda: info.is_airplane_mode_enabled,
             'settings get global airplane_mode_on',
             ' 1 \n',
         ),
@@ -371,4 +369,4 @@ def test_device_info_all_query_commands_and_retry_failure(
         args=[], returncode=1, stdout=''
     )
     with pytest.raises(ConnectionError, match=r'^Device not connected$'):
-        info.get_display_orientation()
+        _ = info.display_orientation
