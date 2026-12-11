@@ -6,8 +6,9 @@
 
 - **USB & Wireless (mDNS/Zeroconf) Management:** Discover devices over USB and Android 11+ Wireless Debugging, pair via QR Code or 6-digit pairing code (sync & async), and connect by serial with automatic transport priority (**USB > active Wi-Fi TCP > mDNS Wi-Fi**).
 - **4 Nested Device Views:** `connected_devices ⊆ available_devices ⊆ visible_devices`, plus `unauthorized_devices ⊆ visible_devices` (`unauthorized_devices ∩ available_devices = ∅`), with automatic `ip:port → serial` resolution.
-- **High-Performance Transport (`AdbutilsAdbGateway`):** Reuses persistent `adbutils` TCP sockets instead of spawning `adb` subprocesses on every call.
-- **Ultra-Fast Resident UI & Screenshot Server (`dm_ui_dump.dex`):** Bundled 5.2 KB Android `.dex` (Android 5.0+ / API 21+) delivers **~12 ms** UI hierarchy XML dumps (`get_screen_gui_xml()`) and **~150 ms** JPEG screenshots (`safe_screencap_bytes()` / `screen_shot()`) with **zero `uiautomator2` runtime dependency**.
+- **Persistent `adbutils` Gateway (`AdbutilsAdbGateway`):** Reuses `adbutils` TCP sockets instead of spawning `adb` subprocesses on every call, with a `SubprocessAdbGateway` fallback for host-level commands.
+- **Ultra-Fast Resident UI & Screenshot Server (`dm_ui_dump.dex`):** Bundled 5.2 KB Android `.dex` (Android 5.0+ / API 21+) delivers **~12 ms** UI hierarchy XML dumps (`info.screen_gui_xml`) and **~150 ms** JPEG screenshots (`actions.safe_screencap_bytes()` / `actions.screen_shot()`) with **zero `uiautomator2` runtime dependency**.
+- **Property-based Device Model:** `DeviceInfo` exposes frequently used state as properties (`screen_state`, `screen_gui_xml`, `screen_dimensions`, `display_orientation`, `installed_apps`, `location_mode`, `actual_activity`, ...) and reserves methods for parameterized queries.
 - **Polymorphic ADB Streaming:** Stream `getevent`, `logcat`, `dmesg`, `top`, `screenrecord`, or custom shell commands via `DeviceActions.start_stream(AdbStreamSpec)` over `adbutils` sockets.
 
 ## Architecture & Main Classes
@@ -36,33 +37,45 @@ classDiagram
     class DeviceInfo {
         +serial_number: str
         +current_comm_uri: str
+        +actual_activity: str | None
+        +is_screen_on: bool
+        +is_device_locked: bool
+        +screen_state: tuple~bool, bool~
+        +screen_gui_xml: str | None
+        +screen_dimensions: tuple~int, int~
+        +display_orientation: str
+        +installed_apps: list~str~
+        +location_mode: str | None
+        +is_stay_awake_enabled: bool
+        +is_airplane_mode_enabled: bool
         +get_properties(extra_keys, refresh) dict
         +get_device_model(refresh) str
-        +get_screen_dimensions(refresh) tuple~int, int~
-        +get_display_orientation() str
-        +get_screen_state() tuple~bool, bool~
-        +get_screen_gui_xml() str | None
-        +is_screen_on() bool
-        +is_device_locked() bool
-        +actual_activity() str | None
-        +list_installed_all_apps() list~str~
         +is_app_installed(package) bool
         +is_app_running(package) bool
+        +get_app_path(package) str | None
+        +app(package) AppInfo
+        +get_all_touchscreens(refresh) dict
+        +get_touchscreen_events(refresh) list~str~
         +get_touchscreen_info(refresh) TouchscreenInfo
+        +get_touch_axis_ranges(event_node) tuple
     }
 
     class DeviceActions {
         +serial_number: str
         +current_comm_uri: str
+        +CameraActions camera
         +click_by_coordinates(x, y) None
         +click_by_text(text, exact, xml_content) bool
         +swipe(x1, y1, x2, y2, time) None
         +back() None
         +home_button() None
+        +wake_up_screen() None
+        +unlock_screen(fallback_swipe) None
+        +keep_screen_on_and_awake(timeout_ms) None
         +safe_screencap_bytes(raw) bytes | None
         +screen_shot(image_name, destination, raw) None
         +take_screenshot_to_file(local_path) Path | None
-        +start_stream(stream, timeout) AdbStreamProcess
+        +start_stream(stream, timeout, pty) AdbStreamProcess
         +open_app(package, activity) None
         +start_app(package, activity, extras, stop_first) None
         +close_app(package) None
@@ -70,6 +83,8 @@ classDiagram
         +uninstall_apk(package) None
         +push_file(local_path, remote_path) None
         +pull_file(remote_path, local_path) None
+        +remove_file(remote_path) None
+        +set_android_setting(setting_name, value, namespace) None
     }
 
     class DeviceConnection {
@@ -78,15 +93,15 @@ classDiagram
         +start_connection(selected_devices) list~str~
         +stop_connection(selected_devices) bool
         +is_connected(serial) bool
-        +validate_connection(serial) bool
+        +validate_connection(serial, force_reconnect, raise_on_error) bool
         +close() None
     }
 
     class NativeResidentUiBackend {
-        +dump_ui_xml(uri) str | None
-        +screencap_bytes(uri, raw) bytes | None
-        +screencap_file(uri, remote_path) bool
-        +close() None
+        +dump_xml(comm_uri) str | None
+        +take_screenshot(comm_uri, fmt) bytes | None
+        +save_screenshot(comm_uri, remote_path) bool
+        +close(comm_uri) None
     }
 
     class AdbStreamProcess {
@@ -110,11 +125,11 @@ classDiagram
 
 ## Installation
 
-Install from a GitHub Release wheel (`.whl`) or build locally with [Poetry](https://python-poetry.org/):
+Install from a GitHub Release wheel (`.whl`) or build locally with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-poetry install
-poetry build --format wheel
+uv sync
+uv build --wheel
 ```
 
 Then install the generated wheel from `dist/`:
@@ -122,3 +137,8 @@ Then install the generated wheel from `dist/`:
 ```bash
 pip install dist/device_manager-*.whl
 ```
+
+## Next Steps
+
+- See [Usage](usage.md) for end-to-end workflows (discovery, inspection, input, screenshots, streaming, pairing).
+- See [Base Classes](code/code_index.md) and [Connection Classes](code/connection.md) for the generated API reference.

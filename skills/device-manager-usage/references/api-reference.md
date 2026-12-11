@@ -58,29 +58,33 @@ DeviceInfo(
 )
 ```
 
-| Method | Return | Notes / Exceptions |
-| :--- | :--- | :--- |
-| `actual_activity()` | `str \| None` | Top resumed activity |
-| `is_screen_on()` | `bool` | Raises `UnexpectedAdbOutputError` on failure |
-| `is_device_locked()` | `bool` | Raises `UnexpectedAdbOutputError` on failure |
-| `get_screen_state()` | `tuple[bool, bool]` | `(is_screen_on, is_device_locked)` in 1 ADB call |
-| `get_screen_gui_xml()` | `str \| None` | Resident `dm_ui_dump.dex` via `NativeResidentUiBackend` (API 21+; raises `UnsupportedAndroidVersionError` on API < 21) |
-| `get_properties(extra_keys=None, refresh=False)` | `dict[str, str]` | Keys: `serial_number`, `brand`, `model`, `android_version`; cached when `extra_keys is None` |
-| `get_screen_dimensions(refresh=False)` | `tuple[int, int]` | `(width, height)`, cached on instance |
-| `get_display_orientation()` | `str` | `'Portrait'`, `'Landscape'`, `'Reverse Portrait'`, `'Reverse Landscape'`; raises `DeviceDisconnectedError` |
-| `get_device_model(refresh=False)` | `str` | `'<brand> <model>'` or `'unknown'` |
-| `list_installed_all_apps()` | `list[str]` | Package names |
-| `is_app_installed(package_name)` | `bool` | Validates connection first |
-| `is_app_running(package_name)` | `bool` | Checks `pidof <package_name>` |
-| `get_app_path(package_name)` | `str \| None` | APK path via `pm path` |
-| `app(package)` | `AppInfo` | Per-app info helper (`device_manager.infos.app.AppInfo`) |
-| `get_location_mode()` | `str \| None` | `'Off'`, `'Sensors Only'`, `'Battery Saving'`, `'High Accuracy'` |
-| `is_stay_awake_enabled()` | `bool` | Global `stay_on_while_plugged_in != '0'` |
-| `is_airplane_mode_enabled()` | `bool` | Global `airplane_mode_on == '1'` |
-| `get_all_touchscreens(refresh=False)` | `dict[str, TouchscreenInfo]` | Parsed from `getevent -p -l`; cached |
-| `get_touchscreen_events(refresh=False)` | `list[str]` | Prioritized event nodes (direct touch first); cached |
-| `get_touchscreen_info(refresh=False)` | `TouchscreenInfo` | Primary touchscreen or fallback `TouchscreenInfo('event8', '', (0, 0), (0, 0))` |
-| `get_touch_axis_ranges(event_node=None)` | `tuple[tuple[int, int], tuple[int, int]]` | `(x_range, y_range)` for `event_node` or primary touchscreen |
+| Member | Kind | Return | Notes / Exceptions |
+| :--- | :--- | :--- | :--- |
+| `serial_number` | property | `str` | Device serial number |
+| `current_comm_uri` | property | `str` | Resolved ADB endpoint (serial or `ip:port`) |
+| `actual_activity` | property | `str \| None` | Top resumed activity |
+| `is_screen_on` | property | `bool` | Raises `UnexpectedAdbOutputError` on failure |
+| `is_device_locked` | property | `bool` | Raises `UnexpectedAdbOutputError` on failure |
+| `screen_state` | property | `tuple[bool, bool]` | `(is_screen_on, is_device_locked)` in 1 ADB call |
+| `screen_gui_xml` | property | `str \| None` | Resident `dm_ui_dump.dex` via `NativeResidentUiBackend` (API 21+; raises `UnsupportedAndroidVersionError` on API < 21) |
+| `get_properties(extra_keys=None, refresh=False)` | method | `dict[str, str]` | Keys: `serial_number`, `brand`, `model`, `android_version`; cached when `extra_keys is None` |
+| `screen_dimensions` | property | `tuple[int, int]` | `(width, height)`, cached on instance |
+| `display_orientation` | property | `str` | `'Portrait'`, `'Landscape'`, `'Reverse Portrait'`, `'Reverse Landscape'`; raises `DeviceDisconnectedError` |
+| `get_device_model(refresh=False)` | method | `str` | `'<brand> <model>'` or `'unknown'` |
+| `installed_apps` | property | `list[str]` | Package names |
+| `is_app_installed(package_name)` | method | `bool` | Validates connection first |
+| `is_app_running(package_name)` | method | `bool` | Checks `pidof <package_name>` |
+| `get_app_path(package_name)` | method | `str \| None` | APK path via `pm path` |
+| `app(package)` | method | `AppInfo` | Per-app info helper (`device_manager.infos.app.AppInfo`) |
+| `location_mode` | property | `str \| None` | `'Off'`, `'Sensors Only'`, `'Battery Saving'`, `'High Accuracy'` |
+| `is_stay_awake_enabled` | property | `bool` | Global `stay_on_while_plugged_in != '0'` |
+| `is_airplane_mode_enabled` | property | `bool` | Global `airplane_mode_on == '1'` |
+| `get_all_touchscreens(refresh=False)` | method | `dict[str, TouchscreenInfo]` | Parsed from `getevent -p -l`; cached |
+| `get_touchscreen_events(refresh=False)` | method | `list[str]` | Prioritized event nodes (direct touch first); cached |
+| `get_touchscreen_info(refresh=False)` | method | `TouchscreenInfo` | Primary touchscreen or fallback `TouchscreenInfo('event8', '', (0, 0), (0, 0))` |
+| `get_touch_axis_ranges(event_node=None)` | method | `tuple[tuple[int, int], tuple[int, int]]` | `(x_range, y_range)` for `event_node` or primary touchscreen |
+
+> **Note:** properties are read without parentheses (`info.screen_state`), methods with (`info.get_properties()`).
 
 ---
 

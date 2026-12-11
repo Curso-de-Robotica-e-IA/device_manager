@@ -139,6 +139,7 @@ with pairing.pair(max_attempts=3) as qr_payload:
 # Rotate credentials if needed
 pairing.update_qrcode(new_password=True)
 pairing.set_password('custom123', update_qrcode=True)
+print(pairing.password)               # current pairing password
 ```
 
 ### B. Manual Pairing Code (Android "Pair device with pairing code")

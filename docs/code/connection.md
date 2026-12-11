@@ -11,6 +11,7 @@ Classes responsible for USB scanning, mDNS/Zeroconf discovery, pairing, and ADB 
             - browser
             - zeroconf_status
             - qrcode_string
+            - password
             - qrcode
             - qrcode_image
             - update_qrcode
@@ -32,9 +33,13 @@ Classes responsible for USB scanning, mDNS/Zeroconf discovery, pairing, and ADB 
             - browser
             - zeroconf_status
             - qrcode_string
+            - password
             - qrcode
             - qrcode_image
+            - update_qrcode
+            - set_password
             - start
+            - has_device_to_pairing
             - pair_devices
             - stop_pair_listener
             - pair

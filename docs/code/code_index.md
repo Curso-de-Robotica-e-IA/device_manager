@@ -29,16 +29,21 @@ Automatic API documentation generated from the `device_manager` codebase.
     options:
         members:
             - serial_number
+            - current_comm_uri
             - actual_activity
             - is_screen_on
             - is_device_locked
-            - get_screen_state
-            - get_screen_gui_xml
+            - screen_state
+            - screen_gui_xml
+            - screen_dimensions
+            - display_orientation
+            - installed_apps
+            - location_mode
+            - is_stay_awake_enabled
+            - is_airplane_mode_enabled
             - get_properties
-            - get_screen_dimensions
-            - get_display_orientation
             - get_device_model
-            - list_installed_all_apps
+            - app
             - is_app_installed
             - is_app_running
             - get_app_path
@@ -65,6 +70,7 @@ Automatic API documentation generated from the `device_manager` codebase.
             - turn_on_screen
             - wake_up_screen
             - unlock_screen
+            - turn_on_and_unlock_screen
             - keep_screen_on_and_awake
             - home_button
             - back
@@ -74,7 +80,13 @@ Automatic API documentation generated from the `device_manager` codebase.
             - push_file
             - pull_file
             - remove_file
+            - set_location_mode
+            - set_stay_awake
+            - set_air_plane_mode
+            - set_accelerometer_rotation
             - set_android_setting
+            - camera
+            - start_getevent_process
             - start_stream
     show_root_heading: true
 

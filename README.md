@@ -36,6 +36,7 @@ Most Python ADB scripts shell out to `adb` subprocesses for every action, which 
 - **Resident on-device UI & screenshot server (`dm_ui_dump.dex`):** Bundled 5.2 KB `.dex` server that keeps a single `UiAutomation` session alive on Android (API 21+), cutting UI XML dumps from ~2.4 s to ~8–12 ms and JPEG screenshots to ~150 ms in real-device benchmarks ([`benchmark_report.md`](benchmark_report.md)).
 - **Deterministic device discovery & USB > Wi-Fi priority:** Automatically resolves `ip:port` endpoints to hardware serials (`ro.serialno`), prioritizes USB over active Wi-Fi TCP and mDNS, and upgrades Wi-Fi entries to USB when `connect_devices()` or `load_connected_usb_devices()` is called.
 - **Clear device visibility model:** Exposes four nested properties (`connected_devices ⊆ available_devices ⊆ visible_devices`, plus `unauthorized_devices`) so callers never confuse physical visibility with active sessions.
+- **Persistent `adbutils` gateway:** `AdbutilsAdbGateway` reuses TCP sockets for `shell`, `exec-out`, `push`, `pull`, `devices`, and streaming, instead of spawning an `adb` process per call.
 - **Polymorphic ADB streaming:** Non-blocking streaming for `logcat`, `getevent`, `dmesg`, `top`, `screenrecord`, or custom shell commands via `AdbStreamProcess` backed by `adbutils`.
 - **Wireless ADB pairing:** Built-in mDNS/Zeroconf discovery and QR-code / pairing-code flows for Android 11+ wireless debugging.
 
@@ -60,18 +61,18 @@ Download the `.whl` asset from the [GitHub Releases](../../releases) page and in
 pip install device_manager-2.0.0-py3-none-any.whl
 ```
 
-### From source with Poetry
+### From source with uv
 
 ```bash
 git clone https://github.com/Curso-de-Robotica-e-IA/device_manager.git
 cd device_manager
-poetry install
+uv sync
 ```
 
 To build a wheel locally:
 
 ```bash
-poetry build -f wheel
+uv build --wheel
 pip install dist/device_manager-*.whl
 ```
 
@@ -79,46 +80,58 @@ pip install dist/device_manager-*.whl
 
 ## Quickstart & Examples
 
+> **API model:** `DeviceInfo` exposes device state and metadata as **properties** (for example `info.screen_state`, `info.screen_gui_xml`, `info.screen_dimensions`, `info.installed_apps`). Only parameterized queries remain methods (`get_properties()`, `get_device_model()`, `get_all_touchscreens()`, ...).
+
 ### 1. Discover & Connect Devices
+
+```python
+from device_manager import DeviceManager
+from device_manager.adb_gateway import AdbutilsAdbGateway
+from device_manager.connection.device_connection import DeviceConnection
+
+# Recommended: reuse persistent adbutils TCP sockets instead of adb subprocesses
+connector = DeviceConnection(gateway=AdbutilsAdbGateway())
+
+with DeviceManager(connector=connector) as dm:
+    print("Available:", dm.available_devices)
+    print("Unauthorized:", dm.unauthorized_devices)
+
+    dm.connect_devices(*dm.available_devices)
+
+    info, actions = dm[dm.connected_devices[0]]
+    print("Connected to:", info.get_device_model())
+
+    # Iteration yields DeviceObjects(serial_number, device_info, device_actions)
+    for device in dm:
+        print(device.serial_number, device.device_info.get_device_model())
+```
+
+### 2. Inspect Device Info & UI Hierarchy
 
 ```python
 from device_manager import DeviceManager
 
 with DeviceManager() as dm:
-    print("Available:", dm.available_devices)
-    dm.connect_devices(*dm.available_devices)
-
-    info, actions = dm[dm.connected_devices[0]]
-    print("Connected to:", info.get_device_model())
-```
-
-### 2. Wireless ADB Pairing
-
-```python
-from device_manager import AdbPairing
-
-pairing = AdbPairing()
-paired = pairing.pair_device_with_paring_code("192.168.1.42:37123", "482910")
-print("Paired:", paired)
-```
-
-
-### 3. Inspect Device Info & UI Hierarchy
-
-```python
-with DeviceManager() as dm:
     dm.connect_devices(*dm.available_devices)
     info, _ = dm[dm.connected_devices[0]]
 
-    print(info.get_properties())         # serial_number, brand, model, android_version
-    print(info.get_screen_dimensions())  # (width, height)
-    print(info.get_screen_state())       # (is_screen_on, is_device_locked)
+    print(info.serial_number)
+    print(info.get_properties())          # serial_number, brand, model, android_version
+    print(info.screen_dimensions)         # (width, height), cached after first read
+    print(info.display_orientation)       # 'Portrait' | 'Landscape' | ...
+    print(info.screen_state)              # (is_screen_on, is_device_locked)
+    print(info.actual_activity)           # top resumed activity or None
+    print(info.installed_apps)            # installed package names
+    print(info.location_mode)             # 'Off' | 'Sensors Only' | ...
 
     # ~8–12 ms UI hierarchy XML via resident dm_ui_dump.dex (Android API 21+)
-    xml = info.get_screen_gui_xml()
+    xml = info.screen_gui_xml
+
+    # Touchscreen hardware ranges (useful for input/calibration)
+    print(info.get_touchscreen_info())
 ```
 
-### 4. Screen Interaction & App Control
+### 3. Screen Interaction & App Control
 
 ```python
 with DeviceManager() as dm:
@@ -126,15 +139,33 @@ with DeviceManager() as dm:
     _, actions = dm[dm.connected_devices[0]]
 
     actions.wake_up_screen()
+    actions.unlock_screen()
     actions.click_by_coordinates(500, 1000)
     actions.click_by_text("Allow", exact=True)
     actions.swipe(500, 1500, 500, 400, time=300)
+    actions.back()
 
     actions.open_app("com.android.settings/.Settings")
-    actions.close_app("com.android.settings/.Settings")
+    actions.start_app(
+        "com.example.app",
+        ".MainActivity",
+        extras={"debug": True, "retries": 3, "threshold": 0.5},
+        stop_first=True,
+    )
+    actions.close_app("com.android.settings")
+
+    # Arbitrary Android settings and hardware toggles
+    actions.set_android_setting("screen_brightness", "128", namespace="system")
+    actions.set_accelerometer_rotation(False)
+
+    # Camera helpers
+    actions.camera.open()
+    actions.camera.take_picture()
+    actions.camera.pull_pictures("./shots", amount=1)
+    actions.camera.close()
 ```
 
-### 5. Fast Screenshots (JPEG & PNG)
+### 4. Fast Screenshots (JPEG & PNG)
 
 ```python
 with DeviceManager() as dm:
@@ -150,11 +181,14 @@ with DeviceManager() as dm:
     actions.take_screenshot_to_file("screenshot.jpg")
 ```
 
-### 6. Live ADB Streaming
+### 5. Live ADB Streaming
 
 ```python
 from device_manager import DeviceManager
-from device_manager.enumerations import AdbStreamCommand, CustomAdbStream
+from device_manager.enumerations.adb_stream import (
+    AdbStreamCommand,
+    CustomAdbStream,
+)
 
 with DeviceManager() as dm:
     dm.connect_devices(*dm.available_devices)
@@ -170,7 +204,7 @@ with DeviceManager() as dm:
             print(line)
 ```
 
-### 7. Background Logcat Monitoring (Threads)
+### 6. Background Logcat Monitoring (Threads)
 
 Run one thread to read `logcat` into a queue and another to print/process the lines while you interact with the device:
 
@@ -179,7 +213,7 @@ import queue
 import threading
 import time
 from device_manager import DeviceManager
-from device_manager.enumerations import AdbStreamCommand
+from device_manager.enumerations.adb_stream import AdbStreamCommand
 
 logs: queue.Queue[str | None] = queue.Queue()
 
@@ -204,6 +238,24 @@ with DeviceManager() as dm:
         time.sleep(3)
         stream.terminate()
 ```
+
+### 7. Wireless ADB Pairing
+
+```python
+from device_manager import AdbPairing
+
+# Manual pairing code (Android 11+ "Pair device with pairing code")
+pairing = AdbPairing()
+paired = pairing.pair_device_with_paring_code("192.168.1.42:37123", "482910")
+print("Paired:", paired)
+
+# QR-code flow (mDNS)
+with pairing.pair() as qr_payload:
+    print("Scan this payload on the device:", qr_payload)
+```
+
+For non-blocking pairing inside an `asyncio` event loop, use `device_manager.asyncio_dm.async_adb_pairing.AsyncAdbPairing`.
+
 ---
 
 ## Core Concepts
@@ -247,33 +299,45 @@ classDiagram
     class DeviceInfo {
         +serial_number: str
         +current_comm_uri: str
+        +actual_activity: str | None
+        +is_screen_on: bool
+        +is_device_locked: bool
+        +screen_state: tuple~bool, bool~
+        +screen_gui_xml: str | None
+        +screen_dimensions: tuple~int, int~
+        +display_orientation: str
+        +installed_apps: list~str~
+        +location_mode: str | None
+        +is_stay_awake_enabled: bool
+        +is_airplane_mode_enabled: bool
         +get_properties(extra_keys, refresh) dict
         +get_device_model(refresh) str
-        +get_screen_dimensions(refresh) tuple~int, int~
-        +get_display_orientation() str
-        +get_screen_state() tuple~bool, bool~
-        +get_screen_gui_xml() str | None
-        +is_screen_on() bool
-        +is_device_locked() bool
-        +actual_activity() str | None
-        +list_installed_all_apps() list~str~
         +is_app_installed(package) bool
         +is_app_running(package) bool
+        +get_app_path(package) str | None
+        +app(package) AppInfo
+        +get_all_touchscreens(refresh) dict
+        +get_touchscreen_events(refresh) list~str~
         +get_touchscreen_info(refresh) TouchscreenInfo
+        +get_touch_axis_ranges(event_node) tuple
     }
 
     class DeviceActions {
         +serial_number: str
         +current_comm_uri: str
+        +CameraActions camera
         +click_by_coordinates(x, y) None
         +click_by_text(text, exact, xml_content) bool
         +swipe(x1, y1, x2, y2, time) None
         +back() None
         +home_button() None
+        +wake_up_screen() None
+        +unlock_screen(fallback_swipe) None
+        +keep_screen_on_and_awake(timeout_ms) None
         +safe_screencap_bytes(raw) bytes | None
         +screen_shot(image_name, destination, raw) None
         +take_screenshot_to_file(local_path) Path | None
-        +start_stream(stream, timeout) AdbStreamProcess
+        +start_stream(stream, timeout, pty) AdbStreamProcess
         +open_app(package, activity) None
         +start_app(package, activity, extras, stop_first) None
         +close_app(package) None
@@ -281,6 +345,8 @@ classDiagram
         +uninstall_apk(package) None
         +push_file(local_path, remote_path) None
         +pull_file(remote_path, local_path) None
+        +remove_file(remote_path) None
+        +set_android_setting(setting_name, value, namespace) None
     }
 
     class DeviceConnection {
@@ -289,15 +355,15 @@ classDiagram
         +start_connection(selected_devices) list~str~
         +stop_connection(selected_devices) bool
         +is_connected(serial) bool
-        +validate_connection(serial) bool
+        +validate_connection(serial, force_reconnect, raise_on_error) bool
         +close() None
     }
 
     class NativeResidentUiBackend {
-        +dump_ui_xml(uri) str | None
-        +screencap_bytes(uri, raw) bytes | None
-        +screencap_file(uri, remote_path) bool
-        +close() None
+        +dump_xml(comm_uri) str | None
+        +take_screenshot(comm_uri, fmt) bytes | None
+        +save_screenshot(comm_uri, remote_path) bool
+        +close(comm_uri) None
     }
 
     class AdbStreamProcess {
@@ -322,8 +388,10 @@ classDiagram
 ### Main Components
 
 - **`DeviceManager`** (`device_manager.manager`): Orchestrates discovery, USB/Wi-Fi connection priority, and per-device `DeviceInfo`/`DeviceActions` lifecycle.
-- **`DeviceInfo`** (`device_manager.device_info`): Reads device properties, display metrics, installed packages, and fast UI hierarchy XML via `NativeResidentUiBackend`.
-- **`DeviceActions`** (`device_manager.device_actions`): Sends input events (`click_by_coordinates`, `click_by_text`, `swipe`, `back`, `home_button`), captures screenshots (`safe_screencap_bytes`, `screen_shot`, `take_screenshot_to_file`), manages apps/files, and opens live streams (`start_stream`).
+- **`DeviceInfo`** (`device_manager.device_info`): Exposes device state and metadata as properties, plus parameterized queries (`get_properties`, `get_device_model`, touchscreen discovery) and fast UI hierarchy XML via `NativeResidentUiBackend`.
+- **`DeviceActions`** (`device_manager.device_actions`): Sends input events, captures screenshots, manages apps/files/settings, exposes `camera: CameraActions`, and opens live streams (`start_stream`).
+- **`DeviceConnection`** (`device_manager.connection.device_connection`): USB/mDNS discovery, URI resolution, connection validation, and transport strategies.
+- **`AdbutilsAdbGateway`** (`device_manager.adb_gateway`): Persistent `adbutils` TCP-socket backend with a `SubprocessAdbGateway` fallback for unsupported host commands.
 - **`AdbStreamProcess`** (`device_manager.adb_stream`): Context-managed stream wrapper (`iter_lines()`, `read_chunks()`, `close()`, `terminate()`).
 
 ---
@@ -340,29 +408,29 @@ npx skills add Curso-de-Robotica-e-IA/device_manager
 
 ## Development & Testing
 
-Install development dependencies (includes `pytest`, `pytest-cov`, `ruff`, `mutmut`):
+Install development dependencies with uv (includes `pytest`, `pytest-cov`, `ruff`, `mutmut`):
 
 ```bash
-poetry install --with dev
+uv sync
 ```
 
 Run the unit test suite (no physical Android device required):
 
 ```bash
-poetry run pytest -m "not device"
+uv run pytest -m "not device"
 ```
 
 Run real-device integration & latency benchmarks (requires a connected Android device):
 
 ```bash
-poetry run pytest -m device --device
+uv run pytest -m device --device
 ```
 
 Lint and format with Ruff:
 
 ```bash
-poetry run ruff check .
-poetry run ruff format --check .
+uv run ruff check .
+uv run ruff format --check .
 ```
 
 ---
@@ -372,8 +440,8 @@ poetry run ruff format --check .
 Full API reference and guides live in [`docs/`](docs/) and are built with MkDocs Material:
 
 ```bash
-poetry install --with doc
-poetry run mkdocs serve
+uv sync --group doc
+uv run mkdocs serve
 ```
 
 Open `http://127.0.0.1:8000` in your browser.

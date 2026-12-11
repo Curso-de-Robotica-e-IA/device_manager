@@ -78,19 +78,22 @@ reset_device_manager()
 
 ### A. Inspecting State & UI Hierarchy (`DeviceInfo`)
 
-`DeviceInfo` uses a **try-first** `_query_adb()` strategy: it executes the ADB shell command directly and only triggers `validate_connection(..., force_reconnect=True)` + one retry if the command fails.
+`DeviceInfo` uses a **try-first** `_query_adb()` strategy: it executes the ADB shell command directly and only triggers `validate_connection(..., force_reconnect=True)` + one retry if the command fails. Frequently used state is exposed as **properties**; methods are reserved for parameterized queries.
 
 ```python
-# Single ADB call for both screen-on and lock state (prefer over calling both separately)
-screen_on, is_locked = info.get_screen_state()
+# Single ADB call for both screen-on and lock state (prefer over reading both separately)
+screen_on, is_locked = info.screen_state
 
-# Static metadata (cached on the instance; pass refresh=True to bypass cache)
-width, height = info.get_screen_dimensions()
-props = info.get_properties()  # {'serial_number', 'brand', 'model', 'android_version'}
-model = info.get_device_model()
+# Static metadata (get_properties/get_device_model cache; pass refresh=True to bypass cache)
+width, height = info.screen_dimensions        # property, cached after first read
+props = info.get_properties()                 # method: {'serial_number', 'brand', 'model', 'android_version'}
+model = info.get_device_model()               # method
+orientation = info.display_orientation        # property
+installed = info.installed_apps               # property: list[str]
+location = info.location_mode                 # property: 'Off' | 'Sensors Only' | ...
 
 # Resident UI XML dump (~12 ms via bundled `dm_ui_dump.dex`, Android API 21+)
-xml = info.get_screen_gui_xml()
+xml = info.screen_gui_xml                     # property
 
 # Touchscreen hardware discovery (for raw input / robotic touch calibration)
 touchscreens = info.get_all_touchscreens()       # dict[node_name, TouchscreenInfo]
@@ -115,7 +118,7 @@ actions.click_by_coordinates(540, 960)
 tapped = actions.click_by_text('Allow', exact=True)
 
 # Avoid double XML dump when searching multiple labels
-xml = info.get_screen_gui_xml() or ''
+xml = info.screen_gui_xml or ''
 if not actions.click_by_text('Accept', xml_content=xml):
     actions.click_by_text('OK', xml_content=xml)
 
@@ -168,12 +171,15 @@ cam.close()
    - `DeviceManagerError` (base)
      - `DeviceNotFoundError(DeviceManagerError, ValueError)` — unknown serial in `dm[serial]` or `build_comm_uri()`.
      - `DeviceDisconnectedError(DeviceManagerError, ConnectionError, RuntimeError)` — raised by `@require_connection(raise_on_disconnect=True)` methods and `validate_connection(..., raise_on_error=True)`.
-     - `UnexpectedAdbOutputError(DeviceManagerError, ValueError)` — raised by `DeviceInfo.is_screen_on()`, `is_device_locked()`, `get_screen_state()`, `get_properties()`, `get_screen_dimensions()` when ADB fails or output cannot be parsed.
+     - `UnexpectedAdbOutputError(DeviceManagerError, ValueError)` — raised by `DeviceInfo.is_screen_on`, `is_device_locked`, `screen_state`, `get_properties()`, `screen_dimensions` when ADB fails or output cannot be parsed.
    - `DependencyNotFoundError` / `DependencyVersionError` (`device_manager.exceptions`) — raised during `check_adb_dependencies_version()`.
-6. **Return value differences on failure in `DeviceInfo`:**
-   - Methods returning `None` when disconnected/unavailable: `actual_activity()`, `get_screen_gui_xml()`, `get_app_path()`, `get_location_mode()`.
-   - Methods returning empty/False: `list_installed_all_apps() -> []`, `get_all_touchscreens() -> {}`, `is_app_installed() -> False`, `is_app_running() -> False`, `is_stay_awake_enabled() -> False`, `is_airplane_mode_enabled() -> False`.
-   - Methods raising: `get_display_orientation() -> DeviceDisconnectedError`; `is_screen_on()`, `is_device_locked()`, `get_screen_state()`, `get_properties()`, `get_screen_dimensions()` -> `UnexpectedAdbOutputError`.
+6. **Property vs. method access in `DeviceInfo`:**
+   - **Properties:** `actual_activity`, `is_screen_on`, `is_device_locked`, `screen_state`, `screen_gui_xml`, `screen_dimensions`, `display_orientation`, `installed_apps`, `location_mode`, `is_stay_awake_enabled`, `is_airplane_mode_enabled` (access without parentheses).
+   - **Methods:** `get_properties(extra_keys=None, refresh=False)`, `get_device_model(refresh=False)`, `is_app_installed(package)`, `is_app_running(package)`, `get_app_path(package)`, `app(package)`, `get_all_touchscreens(refresh=False)`, `get_touchscreen_events(refresh=False)`, `get_touchscreen_info(refresh=False)`, `get_touch_axis_ranges(event_node=None)`.
+7. **Return value differences on failure in `DeviceInfo`:**
+   - Properties/methods returning `None` when disconnected/unavailable: `actual_activity`, `screen_gui_xml`, `location_mode`, `get_app_path()`.
+   - Properties/methods returning empty/False: `installed_apps -> []`, `get_all_touchscreens() -> {}`, `is_app_installed() -> False`, `is_app_running() -> False`, `is_stay_awake_enabled -> False`, `is_airplane_mode_enabled -> False`.
+   - Properties/methods raising: `display_orientation -> DeviceDisconnectedError`; `is_screen_on`, `is_device_locked`, `screen_state`, `get_properties()`, `screen_dimensions` -> `UnexpectedAdbOutputError`.
 
 ---
 
@@ -196,7 +202,7 @@ gw.run.return_value = subprocess.CompletedProcess(
 )
 
 info = DeviceInfo(conn, 'emulator-5554', gateway=gw)
-assert info.get_screen_dimensions() == (1080, 2400)
+assert info.screen_dimensions == (1080, 2400)
 ```
 
 For `DeviceManager` tests, also pass `check_dependencies=False` (or mock `device_manager.manager.check_adb_dependencies_version`) and `connector=mock_connector`.
