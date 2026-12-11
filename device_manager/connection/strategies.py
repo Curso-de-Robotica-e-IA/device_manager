@@ -1,9 +1,6 @@
 import logging
 from typing import TYPE_CHECKING, Protocol
 
-from device_manager.connection.utils.connection_status import (
-    ConnectionInfoStatus,
-)
 from device_manager.connection.utils.connection_type import ConnectionType
 from device_manager.connection.utils.service_info import ServiceInfo
 
@@ -89,51 +86,51 @@ class WifiConnectionStrategy:
         force_reconnect: bool = False,
     ) -> bool:
         comm_uri = self.build_comm_uri(service)
-        coninfostatus = connector.connection.check_wireless_adb_service_for(
-            service,
-        )
         adb_connected = connector.connection.check_devices_adb_connection(
             comm_uri,
         )
-        if coninfostatus != ConnectionInfoStatus.UPDATED or not adb_connected:
-            if not force_reconnect:
-                logger.debug(
-                    'Wi-Fi validation failed (no reconnect): serial=%s uri=%s mdns_status=%s adb_connected=%s',
-                    service.serial_number,
-                    comm_uri,
-                    coninfostatus.name,
-                    adb_connected,
-                )
-                return False
+        if adb_connected:
+            return True
 
-            logger.warning(
-                'Wi-Fi connection invalid; attempting targeted reconnect: serial=%s uri=%s mdns_status=%s adb_connected=%s',
+        coninfostatus = connector.connection.check_wireless_adb_service_for(
+            service,
+        )
+        if not force_reconnect:
+            logger.debug(
+                'Wi-Fi validation failed (no reconnect): serial=%s uri=%s mdns_status=%s adb_connected=%s',
                 service.serial_number,
                 comm_uri,
                 coninfostatus.name,
                 adb_connected,
             )
-            connector.establish_first_connection(service.serial_number)
-            if connector.validate_connection(
-                service.serial_number,
-                force_reconnect=False,
-            ):
-                return True
+            return False
 
-            logger.warning(
-                'Targeted Wi-Fi reconnect failed; falling back to full ADB server reconnect: serial=%s uri=%s',
-                service.serial_number,
-                comm_uri,
-            )
-            connector.disconnect()
-            connector.connect_all_devices()
+        logger.warning(
+            'Wi-Fi connection invalid; attempting targeted reconnect: serial=%s uri=%s mdns_status=%s adb_connected=%s',
+            service.serial_number,
+            comm_uri,
+            coninfostatus.name,
+            adb_connected,
+        )
+        connector.establish_first_connection(service.serial_number)
+        if connector.validate_connection(
+            service.serial_number,
+            force_reconnect=False,
+        ):
+            return True
 
-            return connector.validate_connection(
-                service.serial_number,
-                force_reconnect=False,
-            )
+        logger.warning(
+            'Targeted Wi-Fi reconnect failed; falling back to full ADB server reconnect: serial=%s uri=%s',
+            service.serial_number,
+            comm_uri,
+        )
+        connector.disconnect()
+        connector.connect_all_devices()
 
-        return True
+        return connector.validate_connection(
+            service.serial_number,
+            force_reconnect=False,
+        )
 
 
 _STRATEGIES: dict[ConnectionType, ConnectionStrategy] = {

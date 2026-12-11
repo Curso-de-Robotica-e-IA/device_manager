@@ -102,6 +102,7 @@ class DeviceInfo(BaseDeviceComponent):
         retry = self._run_adb(command, capture_output=True)
         return retry.stdout if retry.returncode == 0 else None
 
+    @property
     def actual_activity(self) -> str | None:
         """
         This method checks the device connection and executes an ADB command
@@ -116,6 +117,7 @@ class DeviceInfo(BaseDeviceComponent):
             return None
         return parse_current_activity(output)
 
+    @property
     def is_screen_on(self) -> bool:
         """This method checks if the associated device screen is on.
 
@@ -127,6 +129,7 @@ class DeviceInfo(BaseDeviceComponent):
             raise UnexpectedAdbOutputError(UNEXPECTED_ADB_OUTPUT)
         return parse_bool_flag(output, 'mScreenOn')
 
+    @property
     def is_device_locked(self) -> bool:
         """This method checks if the associated device is locked.
 
@@ -138,7 +141,8 @@ class DeviceInfo(BaseDeviceComponent):
             raise UnexpectedAdbOutputError(UNEXPECTED_ADB_OUTPUT)
         return parse_bool_flag(output, 'mScreenLocked')
 
-    def get_screen_state(self) -> tuple[bool, bool]:
+    @property
+    def screen_state(self) -> tuple[bool, bool]:
         """Returns `(is_screen_on, is_device_locked)` using a single `dumpsys deviceidle` call."""
         output = self._query_adb('dumpsys deviceidle')
         if output is None:
@@ -148,7 +152,8 @@ class DeviceInfo(BaseDeviceComponent):
             parse_bool_flag(output, 'mScreenLocked'),
         )
 
-    def get_screen_gui_xml(self) -> str | None:
+    @property
+    def screen_gui_xml(self) -> str | None:
         """Retrieves the UI hierarchy XML via the resident `dm_ui_dump.dex` backend."""
         return self._ui_backend.dump_xml(self.current_comm_uri)
 
@@ -174,7 +179,8 @@ class DeviceInfo(BaseDeviceComponent):
             self._cached_properties = dict(props)
         return props
 
-    def get_screen_dimensions(self, refresh: bool = False) -> tuple[int, int]:
+    @property
+    def screen_dimensions(self, refresh: bool = False) -> tuple[int, int]:
         """Gets the dimensions of the device screen (cached on the instance)."""
         if not refresh and self._cached_screen_dimensions is not None:
             return self._cached_screen_dimensions
@@ -200,7 +206,8 @@ class DeviceInfo(BaseDeviceComponent):
             subprocess_check_flag=self.subprocess_check_flag,
         )
 
-    def get_display_orientation(self) -> str:
+    @property
+    def display_orientation(self) -> str:
         """Gets the current orientation of the device.
 
         Returns:
@@ -211,7 +218,8 @@ class DeviceInfo(BaseDeviceComponent):
             raise DeviceDisconnectedError('Device not connected')
         return parse_display_orientation(output)
 
-    def list_installed_all_apps(self) -> list[str]:
+    @property
+    def installed_apps(self) -> list[str]:
         """Lists installed applications on the device.
 
         Returns:
@@ -253,8 +261,9 @@ class DeviceInfo(BaseDeviceComponent):
         if output is None:
             return None
         return parse_app_path(output)
-
-    def get_location_mode(self) -> str | None:
+    
+    @property
+    def location_mode(self) -> str | None:
         """Return the current location mode reported by the device.
 
         This method runs ``adb shell settings get secure location_mode`` and
@@ -277,6 +286,7 @@ class DeviceInfo(BaseDeviceComponent):
             return None
         return parse_location_mode(output)
 
+    @property
     def is_stay_awake_enabled(self) -> bool:
         """Checks if the "Stay Awake" developer option is enabled on the device.
 
@@ -290,6 +300,7 @@ class DeviceInfo(BaseDeviceComponent):
             return False
         return output.strip() != '0'
 
+    @property
     def is_airplane_mode_enabled(self) -> bool:
         """Gets the current airplane mode status of the device.
 
