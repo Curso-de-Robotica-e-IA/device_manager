@@ -145,6 +145,11 @@ with DeviceManager() as dm:
     actions.swipe(500, 1500, 500, 400, time=300)
     actions.back()
 
+    actions.back()
+    actions.home_button()
+    actions.recent_apps()
+    actions.keyevent("KEYCODE_VOLUME_UP")
+
     actions.open_app("com.android.settings/.Settings")
     actions.start_app(
         "com.example.app",
@@ -331,6 +336,8 @@ classDiagram
         +swipe(x1, y1, x2, y2, time) None
         +back() None
         +home_button() None
+        +recent_apps() None
+        +keyevent(key) None
         +wake_up_screen() None
         +unlock_screen(fallback_swipe) None
         +keep_screen_on_and_awake(timeout_ms) None

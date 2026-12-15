@@ -115,7 +115,8 @@ DeviceActions(
 | `unlock_screen` | `(fallback_swipe: bool = True) -> None` | `KEYCODE_MENU`, then `dismiss-keyguard` + swipe if still locked |
 | `turn_on_and_unlock_screen` | `() -> None` | Calls `turn_on_screen()` + `unlock_screen()` |
 | `keep_screen_on_and_awake` | `(timeout_ms: int = 1800000) -> None` | `svc power stayon true`, `stay_on_while_plugged_in 7`, timeout, wakeup |
-| `home_button` / `back` | `() -> None` | `KEYCODE_HOME` / `KEYCODE_BACK` |
+| `home_button` / `back` / `recent_apps` | `() -> None` | `KEYCODE_HOME` / `KEYCODE_BACK` / `KEYCODE_APP_SWITCH` |
+| `keyevent` | `(key: ADBKeyEvent \| str \| int) -> None` | Sends `input keyevent <keycode>` (`ADBKeyEvent`, keycode name, or numeric code) |
 | `screen_shot` | `(image_name: str = 'screen', destination: str = '/sdcard', *, raw: bool = False) -> None` | Saves `.jpg` via resident backend (`raw=False`) or `.png` via `screencap -p` (`raw=True`) |
 | `safe_screencap_bytes` | `(*, raw: bool = False) -> bytes \| None` | Fast JPEG (`raw=False`, ~150 ms) or lossless PNG (`raw=True`), with `exec-out` fallback |
 | `take_screenshot_to_file` | `(local_path: str \| Path) -> Path \| None` | Calls `safe_screencap_bytes()` and writes file |
