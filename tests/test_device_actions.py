@@ -236,9 +236,25 @@ def test_keyevent_and_recent_apps() -> None:
     actions.keyevent(26)
 
     assert recorded_args == [
-        ['adb', '-s', 'SER1', 'shell', 'input', 'keyevent', 'KEYCODE_APP_SWITCH'],
+        [
+            'adb',
+            '-s',
+            'SER1',
+            'shell',
+            'input',
+            'keyevent',
+            'KEYCODE_APP_SWITCH',
+        ],
         ['adb', '-s', 'SER1', 'shell', 'input', 'keyevent', 'KEYCODE_POWER'],
-        ['adb', '-s', 'SER1', 'shell', 'input', 'keyevent', 'KEYCODE_VOLUME_UP'],
+        [
+            'adb',
+            '-s',
+            'SER1',
+            'shell',
+            'input',
+            'keyevent',
+            'KEYCODE_VOLUME_UP',
+        ],
         ['adb', '-s', 'SER1', 'shell', 'input', 'keyevent', '26'],
     ]
 
