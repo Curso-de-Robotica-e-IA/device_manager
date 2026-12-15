@@ -1,11 +1,13 @@
 package com.devicemanager;
 
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.UiAutomation;
 import android.graphics.Bitmap;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.util.Base64;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
@@ -13,6 +15,7 @@ import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Constructor;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * Minimal resident Android `app_process` server for fast UI hierarchy dumps.
@@ -38,6 +41,12 @@ public final class UiDumpServer {
         UiAutomation automation = ctor.newInstance(handlerThread.getLooper(), connection);
         UiAutomation.class.getMethod("connect").invoke(automation);
 
+        AccessibilityServiceInfo serviceInfo = automation.getServiceInfo();
+        if (serviceInfo != null) {
+            serviceInfo.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            automation.setServiceInfo(serviceInfo);
+        }
+
         try (BufferedReader reader = new BufferedReader(
             new InputStreamReader(System.in, StandardCharsets.UTF_8)
         )) {
@@ -47,13 +56,29 @@ public final class UiDumpServer {
                     break;
                 }
                 if ("DUMP".equalsIgnoreCase(line.trim())) {
-                    AccessibilityNodeInfo root = automation.getRootInActiveWindow();
                     StringBuilder sb = new StringBuilder();
                     sb.append("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>");
                     sb.append("<hierarchy rotation=\"0\">");
-                    if (root != null) {
-                        serializeNode(root, sb, 0);
-                        root.recycle();
+                    int windowIndex = 0;
+                    List<AccessibilityWindowInfo> windows = automation.getWindows();
+                    if (windows != null && !windows.isEmpty()) {
+                        for (AccessibilityWindowInfo window : windows) {
+                            if (window == null) {
+                                continue;
+                            }
+                            AccessibilityNodeInfo root = window.getRoot();
+                            if (root != null) {
+                                serializeNode(root, sb, windowIndex++);
+                                root.recycle();
+                            }
+                        }
+                    }
+                    if (windowIndex == 0) {
+                        AccessibilityNodeInfo root = automation.getRootInActiveWindow();
+                        if (root != null) {
+                            serializeNode(root, sb, 0);
+                            root.recycle();
+                        }
                     }
                     sb.append("</hierarchy>\n");
                     System.out.print(sb.toString());
