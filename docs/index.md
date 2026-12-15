@@ -69,6 +69,8 @@ classDiagram
         +swipe(x1, y1, x2, y2, time) None
         +back() None
         +home_button() None
+        +recent_apps() None
+        +keyevent(key) None
         +wake_up_screen() None
         +unlock_screen(fallback_swipe) None
         +keep_screen_on_and_awake(timeout_ms) None

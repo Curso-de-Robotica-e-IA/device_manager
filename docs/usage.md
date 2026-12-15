@@ -133,6 +133,8 @@ actions.click_by_text('Allow', exact=True)
 actions.swipe(500, 1500, 500, 400, time=300)
 actions.back()
 actions.home_button()
+actions.recent_apps()
+actions.keyevent('KEYCODE_POWER')
 ```
 
 ```python title='App Management' linenums='1'

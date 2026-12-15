@@ -281,6 +281,33 @@ class DeviceActions(BaseDeviceComponent):
         self._run_adb(f'input keyevent {ADBKeyEvent.KEYCODE_BACK.value}')
 
     @require_connection(raise_on_disconnect=True)
+    def recent_apps(self) -> None:
+        """Executes `keyevent KEYCODE_APP_SWITCH` (Recents button)."""
+        self._run_adb(
+            f'input keyevent {ADBKeyEvent.KEYCODE_APP_SWITCH.value}',
+        )
+
+    @require_connection(raise_on_disconnect=True)
+    def keyevent(self, key: ADBKeyEvent | str | int) -> None:
+        """Sends an Android keyevent to the device.
+
+        Args:
+            key: An `ADBKeyEvent` enum member, a keycode name (e.g.
+                `'KEYCODE_POWER'`), or a numeric keycode (e.g. `26`).
+        """
+        if isinstance(key, ADBKeyEvent):
+            keycode = key.value
+        elif isinstance(key, bool) or not isinstance(key, (str, int)):
+            raise TypeError(
+                'key must be an ADBKeyEvent, str, or int.',
+            )
+        else:
+            keycode = str(key).strip()
+            if not keycode:
+                raise ValueError('key must not be empty.')
+        self._run_adb(f'input keyevent {keycode}')
+
+    @require_connection(raise_on_disconnect=True)
     def set_location_mode(self, mode: str) -> None:
         """Sets the location mode on the device."""
         if mode not in {'0', '1', '2', '3'}:

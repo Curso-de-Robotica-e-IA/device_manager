@@ -208,3 +208,41 @@ def test_file_transfer_preserves_paths_with_spaces(tmp_path: Path) -> None:
         'rm',
         str(remote_src),
     ]
+
+
+def test_keyevent_and_recent_apps() -> None:
+    from device_manager.enumerations.adb_keyevents import ADBKeyEvent
+
+    recorded_args: list[list[str]] = []
+
+    class _RecordingGateway:
+        def run(self, args, **kwargs):  # type: ignore[no-untyped-def]
+            recorded_args.append(list(args))
+            return subprocess.CompletedProcess(
+                args=list(args),
+                returncode=0,
+                stdout='',
+                stderr='',
+            )
+
+    conn = MagicMock()
+    conn.validate_connection.return_value = True
+    conn.build_comm_uri.return_value = 'SER1'
+    actions = DeviceActions(conn, 'SER1', gateway=_RecordingGateway())
+
+    actions.recent_apps()
+    actions.keyevent(ADBKeyEvent.KEYCODE_POWER)
+    actions.keyevent('KEYCODE_VOLUME_UP')
+    actions.keyevent(26)
+
+    assert recorded_args == [
+        ['adb', '-s', 'SER1', 'shell', 'input', 'keyevent', 'KEYCODE_APP_SWITCH'],
+        ['adb', '-s', 'SER1', 'shell', 'input', 'keyevent', 'KEYCODE_POWER'],
+        ['adb', '-s', 'SER1', 'shell', 'input', 'keyevent', 'KEYCODE_VOLUME_UP'],
+        ['adb', '-s', 'SER1', 'shell', 'input', 'keyevent', '26'],
+    ]
+
+    with pytest.raises(ValueError, match='must not be empty'):
+        actions.keyevent('   ')
+    with pytest.raises(TypeError, match='ADBKeyEvent, str, or int'):
+        actions.keyevent(True)  # type: ignore[arg-type]
