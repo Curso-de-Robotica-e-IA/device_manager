@@ -120,7 +120,8 @@ def test_execute_adb_command_weak_robust_valid(
         capture_output=capture_output,
         gateway=gateway,
     )
-    assert result.returncode == 0
+    assert len(result) == len(comm_uris)
+    assert all(r.returncode == 0 for r in result)
     assert gateway.calls == expected_calls
 
 

@@ -46,7 +46,8 @@ def test_adb_gateway_dependency_injection() -> None:
         capture_output=True,
         gateway=gateway,
     )
-    assert res.stdout == '  mScreenOn=true\n'
+    assert len(res) == 1
+    assert res[0].stdout == '  mScreenOn=true\n'
     assert calls == [
         ['adb', '-s', 'emulator-5554', 'shell', 'dumpsys', 'deviceidle']
     ]

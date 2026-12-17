@@ -171,9 +171,11 @@ def test_device_manager_resolves_tcp_serial_and_connects_by_serial_priority(
     mock_exec = mocker.patch(
         'device_manager.manager.execute_adb_command',
         side_effect=[
-            subprocess.CompletedProcess(
-                args=[], returncode=0, stdout='SER_WIFI_1\n', stderr=''
-            ),
+            [
+                subprocess.CompletedProcess(
+                    args=[], returncode=0, stdout='SER_WIFI_1\n', stderr=''
+                )
+            ],
             RuntimeError('adb error'),
         ],
     )
@@ -240,3 +242,50 @@ def test_execute_adb_command_resolves_logical_wifi_serial_to_endpoint(
         capture_output=True,
         gateway=None,
     )
+
+
+def test_manager_remaining_coverage_branches(mocker: MockerFixture) -> None:
+    from device_manager.components.object_manager import ObjectManager
+
+    connector = mocker.MagicMock()
+    connector.connection_info = ObjectManager()
+    connector.usb_scanner.list_connected_devices.return_value = []
+    connector.connection.available_devices.return_value = {}
+    connector.list_adb_device_states.return_value = {}
+    connector.is_connected.return_value = True
+
+    class _NoCloseBackend:
+        def dump_xml(self, uri: str) -> str | None:
+            return None
+
+    dm = DeviceManager(
+        check_dependencies=False,
+        connector=connector,
+        ui_backend=_NoCloseBackend(),  # type: ignore[arg-type]
+    )
+    # Empty load_connected_usb_devices
+    dm.load_connected_usb_devices()
+    assert dm.connected_devices == []
+
+    # connect_devices Priority 1 USB: new + upgrade from WIFI
+    usb_new = ServiceInfo('USB_NEW', '', 0, ConnectionType.USB)
+    usb_upg = ServiceInfo('USB_UPG', '', 0, ConnectionType.USB)
+    connector.connection_info.add(
+        'USB_UPG',
+        ServiceInfo('USB_UPG', '10.0.0.1', 5555, ConnectionType.WIFI),
+    )
+    connector.visible_devices.return_value = [usb_new, usb_upg]
+    assert dm.connect_devices('USB_NEW', 'USB_UPG') == ['USB_NEW', 'USB_UPG']
+    assert (
+        connector.connection_info['USB_NEW'].connection == ConnectionType.USB
+    )
+    assert (
+        connector.connection_info['USB_UPG'].connection == ConnectionType.USB
+    )
+
+    # _resolve_comm_uri with explicit ip:port
+    assert dm._resolve_comm_uri('10.0.0.9:5555') == '10.0.0.9:5555'
+
+    # close() with ui_backend without close()
+    dm.close()
+    connector.close.assert_called_once()

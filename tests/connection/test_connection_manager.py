@@ -16,7 +16,6 @@ def test_connection_manager_does_not_kill_server_by_default(
     mock_discovery = mocker.patch(
         'device_manager.connection.connection_manager.AdbConnectionDiscovery',
     )
-    mocker.patch('device_manager.connection.connection_manager.sleep')
 
     cm = ConnectionManager(subprocess_check_flag=False)
     mock_run.assert_called_once_with(
@@ -41,7 +40,6 @@ def test_connection_manager_kills_server_when_requested(
     mocker.patch(
         'device_manager.connection.connection_manager.AdbConnectionDiscovery',
     )
-    mocker.patch('device_manager.connection.connection_manager.sleep')
 
     ConnectionManager(restart_adb_server=True)
     calls = [c.args[0] for c in mock_run.call_args_list]
@@ -51,7 +49,6 @@ def test_connection_manager_kills_server_when_requested(
 def test_check_devices_adb_connection_and_device_connect(
     mocker: MockerFixture,
 ) -> None:
-    mocker.patch('device_manager.connection.connection_manager.sleep')
     mock_discovery_cls = mocker.patch(
         'device_manager.connection.connection_manager.AdbConnectionDiscovery',
     )
@@ -91,7 +88,6 @@ def test_connection_manager_exact_adb_args_and_logs(
     from device_manager.connection.utils.connection_type import ConnectionType
     from device_manager.connection.utils.service_info import ServiceInfo
 
-    mocker.patch('device_manager.connection.connection_manager.sleep')
     mock_disc_cls = mocker.patch(
         'device_manager.connection.connection_manager.AdbConnectionDiscovery'
     )
@@ -225,9 +221,6 @@ def test_connection_manager_tolerates_mdns_oserror(
     mock_discovery.start.side_effect = OSError(
         10065, 'A socket operation was attempted to an unreachable host'
     )
-    mock_sleep = mocker.patch(
-        'device_manager.connection.connection_manager.sleep'
-    )
     gateway = mocker.MagicMock()
 
     with caplog.at_level(
@@ -238,5 +231,4 @@ def test_connection_manager_tolerates_mdns_oserror(
 
     assert cm is not None
     mock_discovery.start.assert_called_once_with()
-    mock_sleep.assert_not_called()
     assert 'mDNS discovery unavailable' in caplog.text

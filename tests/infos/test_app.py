@@ -69,3 +69,27 @@ def test_app_info_exact_setup_command_and_get_action(
     )
     assert app.get_action('MAIN') == '"android.intent.action.MAIN'
     assert app.get_property('versionName') == '1.2.3'
+
+
+def test_app_info_get_property_skips_line_without_equals(
+    mocker: MockerFixture,
+) -> None:
+    import subprocess
+
+    from device_manager.infos.app import AppInfo
+
+    conn = mocker.MagicMock()
+    conn.validate_connection.return_value = True
+    conn.build_comm_uri.return_value = 'SER1'
+    mocker.patch(
+        'device_manager.base_device_component.execute_adb_command',
+        return_value=[
+            subprocess.CompletedProcess(
+                args=[],
+                returncode=0,
+                stdout='versionName header without equals\n  versionName=1.2=beta\n',
+            )
+        ],
+    )
+    app_info = AppInfo('com.demo', conn, 'SER1')
+    assert app_info.get_property('versionName') == '1.2=beta'

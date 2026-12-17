@@ -143,7 +143,6 @@ def test_pair_device_with_pairing_code_weak_robust(
 # 3. ConnectionManager — Weak Robust
 # ============================================================================
 def test_connection_manager_methods_weak_robust(mocker: MockerFixture) -> None:
-    mocker.patch('device_manager.connection.connection_manager.sleep')
     mock_disc_cls = mocker.patch(
         'device_manager.connection.connection_manager.AdbConnectionDiscovery'
     )

@@ -426,7 +426,8 @@ def test_weak_robust_remaining_branches_sync(
     apk_file.write_bytes(b'apk')
     conn.validate_connection.return_value = False
     actions = DeviceActions(conn, 'emulator-5554')
-    actions.install_apk(str(apk_file))
+    with pytest.raises(DeviceDisconnectedError):
+        actions.install_apk(str(apk_file))
 
     # 8. DeviceInfo.screen_gui_xml when ui_backend returns None -> None
     empty_ui = MagicMock()
@@ -472,7 +473,10 @@ def test_weak_robust_remaining_branches_async() -> None:
     pairing = AsyncAdbPairing(password='123456')
     pairing._zeroconf_zombies = [MagicMock()] * (pairing._max_zc_instances + 1)
     pairing._zeroconf = None
-    pairing._new_zeroconf_instance()
+    with pytest.raises(
+        RuntimeError, match='Exceeded maximum number of AsyncZeroconf instances'
+    ):
+        pairing._new_zeroconf_instance()
     assert pairing._zeroconf is None
 
     # 2. AsyncMDnsListener: update/remove/add when async_get_service_info returns None

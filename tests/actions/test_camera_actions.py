@@ -136,3 +136,20 @@ def test_camera_actions_exact_adb_commands(
         capture_output=False,
         gateway=None,
     )
+
+
+def test_camera_actions_close_falls_back_when_package_fails(
+    camera_actions: CameraActions,
+    mocker: MockerFixture,
+) -> None:
+    mock_exec = mocker.patch(
+        'device_manager.base_device_component.execute_adb_command',
+        return_value=[
+            subprocess.CompletedProcess(args=[], returncode=0, stdout='')
+        ],
+    )
+    camera_actions.close()
+    assert (
+        mock_exec.call_args.kwargs['command']
+        == 'am force-stop com.android.camera'
+    )
