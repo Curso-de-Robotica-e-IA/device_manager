@@ -78,6 +78,6 @@ class AppInfo(BaseDeviceComponent):
                     .strip()
                     .strip(':')
                     .strip('"')
-                    .strip('Action: ')
-                )  # noqa: E501
+                    .removeprefix('Action: ')
+                )
         return best_match
