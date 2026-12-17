@@ -213,3 +213,30 @@ def test_connection_manager_exact_adb_args_and_logs(
     )
     mock_pairing.pair_devices.assert_called_once()
     mock_pairing.stop_pair_listener.assert_called_once()
+
+
+def test_connection_manager_tolerates_mdns_oserror(
+    mocker: MockerFixture,
+    caplog,
+) -> None:
+    mock_discovery = mocker.patch(
+        'device_manager.connection.connection_manager.AdbConnectionDiscovery'
+    ).return_value
+    mock_discovery.start.side_effect = OSError(
+        10065, 'A socket operation was attempted to an unreachable host'
+    )
+    mock_sleep = mocker.patch(
+        'device_manager.connection.connection_manager.sleep'
+    )
+    gateway = mocker.MagicMock()
+
+    with caplog.at_level(
+        'WARNING',
+        logger='device_manager.connection.connection_manager',
+    ):
+        cm = ConnectionManager(gateway=gateway)
+
+    assert cm is not None
+    mock_discovery.start.assert_called_once_with()
+    mock_sleep.assert_not_called()
+    assert 'mDNS discovery unavailable' in caplog.text

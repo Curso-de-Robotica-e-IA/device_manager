@@ -40,8 +40,15 @@ class ConnectionManager:
             ['adb', 'start-server'],
             check=self.__subprocess_check_flag,
         )
-        self.__discovery.start()
-        sleep(2)
+        try:
+            self.__discovery.start()
+        except OSError as exc:
+            logger.warning(
+                'mDNS discovery unavailable (%s); continuing without wireless mDNS discovery.',
+                exc,
+            )
+        else:
+            sleep(2)
 
     def _get_gateway(self) -> AdbGateway:
         return resolve_gateway(self._gateway, subprocess.run)

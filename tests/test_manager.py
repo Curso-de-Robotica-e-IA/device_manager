@@ -200,3 +200,43 @@ def test_device_manager_resolves_tcp_serial_and_connects_by_serial_priority(
     conn.visible_devices.return_value = [mdns_svc]
     conn.start_connection.return_value = ['SER_MDNS']
     assert dm.connect_devices('SER_MDNS') == ['SER_MDNS']
+
+
+def test_execute_adb_command_resolves_logical_wifi_serial_to_endpoint(
+    mocker: MockerFixture,
+) -> None:
+    connector = mocker.MagicMock()
+    connector._gateway = None
+    connector.connection_info = mocker.MagicMock()
+    wifi_svc = ServiceInfo(
+        serial_number='NEPR260191',
+        ip='192.168.155.59',
+        port=36579,
+        connection=ConnectionType.WIFI,
+    )
+    connector.connection_info.get.side_effect = (
+        lambda k: wifi_svc if k == 'NEPR260191' else None
+    )
+
+    dm = DeviceManager(check_dependencies=False, connector=connector)
+    dm._endpoint_serial_cache['192.168.155.60:44033'] = 'CACHED_SER'
+
+    mock_exec = mocker.patch(
+        'device_manager.manager.execute_adb_command',
+        return_value=mocker.MagicMock(returncode=0, stdout='ok'),
+    )
+
+    dm.execute_adb_command(
+        'dumpsys display',
+        comm_uris=['NEPR260191', 'CACHED_SER', 'USB_SER'],
+        capture_output=True,
+    )
+
+    mock_exec.assert_called_once_with(
+        command='dumpsys display',
+        comm_uris=['192.168.155.59:36579', '192.168.155.60:44033', 'USB_SER'],
+        shell=True,
+        subprocess_check_flag=False,
+        capture_output=True,
+        gateway=None,
+    )
