@@ -105,17 +105,20 @@ class AsyncAdbPairing:
         unicast: bool = False,
         ip_version: IPVersion | None = None,
     ) -> None:
-        if len(self._zeroconf_zombies) <= self._max_zc_instances:
-            if self._zeroconf is not None:
-                self._zeroconf_zombies.append(self._zeroconf)
-                self._zeroconf = None
-            raw_zc = Zeroconf(
-                interfaces=interfaces,
-                unicast=unicast,
-                ip_version=ip_version,
-                apple_p2p=False,
+        if len(self._zeroconf_zombies) > self._max_zc_instances:
+            raise RuntimeError(
+                'Exceeded maximum number of AsyncZeroconf instances.'
             )
-            self._zeroconf = AsyncZeroconf(zc=raw_zc)
+        if self._zeroconf is not None:
+            self._zeroconf_zombies.append(self._zeroconf)
+            self._zeroconf = None
+        raw_zc = Zeroconf(
+            interfaces=interfaces,
+            unicast=unicast,
+            ip_version=ip_version,
+            apple_p2p=False,
+        )
+        self._zeroconf = AsyncZeroconf(zc=raw_zc)
 
     async def start(
         self,
