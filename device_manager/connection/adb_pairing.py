@@ -168,6 +168,14 @@ class AdbPairing:
                 attempts += 1
             self.stop_pair_listener()
 
+    def pair_device_with_pairing_code(
+        self,
+        comm_uri: str,
+        pair_code: str,
+    ) -> bool:
+        """Pair a device using an ADB 6-digit wireless pairing code."""
+        return self.pair_device_with_paring_code(comm_uri, pair_code)
+
     def pair_device_with_paring_code(
         self,
         comm_uri: str,
