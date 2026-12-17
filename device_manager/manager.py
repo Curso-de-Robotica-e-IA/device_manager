@@ -78,8 +78,12 @@ class DeviceManager:
         self.close()
 
     def close(self) -> None:
-        """Release underlying discovery and connection resources."""
-        self.connector.close()
+        """Release underlying UI backend, discovery, and connection resources."""
+        try:
+            if hasattr(self._ui_backend, 'close'):
+                self._ui_backend.close()
+        finally:
+            self.connector.close()
 
     def _register_device(self, serial: str) -> None:
         """Create and register a DeviceObjects aggregate for `serial`."""
@@ -182,13 +186,14 @@ class DeviceManager:
         if cached is not None:
             return cached
         try:
-            res = execute_adb_command(
+            raw_res = execute_adb_command(
                 command='getprop ro.serialno',
                 comm_uris=[endpoint],
                 shell=True,
                 capture_output=True,
                 gateway=getattr(self.connector, '_gateway', None),
             )
+            res = raw_res[0]
             serial = (res.stdout or '').strip() if res.returncode == 0 else ''
             if serial:
                 self._endpoint_serial_cache[endpoint] = serial
@@ -423,7 +428,7 @@ class DeviceManager:
         subprocess_check_flag: bool = False,
         capture_output: bool = False,
         **kwargs: str,
-    ) -> CompletedProcess[str]:
+    ) -> list[CompletedProcess[str]]:
         """Executes a custom adb command on all connected devices.
         Additional arguments and keyword arguments can be provided to
         customize the command, which will be added to the end of the command
