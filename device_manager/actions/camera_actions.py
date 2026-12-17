@@ -70,7 +70,11 @@ class CameraActions(BaseDeviceComponent):
     )
     def close(self) -> None:
         """Closes the camera application."""
-        self._run_adb('am force-stop com.android.camera')
+        try:
+            camera_package = self.package() or 'com.android.camera'
+        except (IndexError, ValueError):
+            camera_package = 'com.android.camera'
+        self._run_adb(f'am force-stop {camera_package}')
 
     @require_connection(
         raise_on_disconnect=True,

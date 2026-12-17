@@ -29,7 +29,8 @@ def test_execute_adb_command_uses_shell_false_and_preserves_quoted_paths(
         capture_output=True,
     )
 
-    assert result.stdout == 'ok'
+    assert len(result) == 2
+    assert [r.stdout for r in result] == ['ok', 'ok']
     assert mock_run.call_count == 2
     first_call_args, first_call_kwargs = mock_run.call_args_list[0]
     assert first_call_args[0] == [

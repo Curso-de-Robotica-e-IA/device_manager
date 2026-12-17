@@ -121,6 +121,7 @@ class DeviceActions(BaseDeviceComponent):
         """Closes an application on the device using the provided package name."""
         self._run_adb(f'am force-stop {package_name}')
 
+    @require_connection(raise_on_disconnect=True)
     def install_apk(
         self,
         apk_path: str,
@@ -131,14 +132,13 @@ class DeviceActions(BaseDeviceComponent):
         if not path.exists():
             raise FileNotFoundError(f'File not found: {apk_path}')
 
-        if self.validate_connection():
-            apk_file_path = (path.resolve()).as_posix()
-            command = (
-                f'install -r -g {apk_file_path}'
-                if replace
-                else f'install {apk_file_path}'
-            )
-            self._run_adb(command, shell=False)
+        apk_file_path = shlex.quote(path.resolve().as_posix())
+        command = (
+            f'install -r -g {apk_file_path}'
+            if replace
+            else f'install {apk_file_path}'
+        )
+        self._run_adb(command, shell=False)
 
     @require_connection(raise_on_disconnect=True)
     def uninstall_apk(self, package_name: str) -> None:

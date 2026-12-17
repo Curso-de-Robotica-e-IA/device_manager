@@ -199,3 +199,18 @@ def test_device_actions_start_stream_custom_class_fallback_and_errors(
         DeviceDisconnectedError, match='Cannot start ADB stream'
     ):
         actions.start_stream(AdbStreamCommand.LOGCAT)
+
+
+def test_open_stream_pty_open_transport_error_and_no_timeout() -> None:
+    shell_conn = _make_fake_connection(lines=['ev\n'])
+    fake_device = MagicMock()
+    fake_device.open_transport.side_effect = RuntimeError('transport failed')
+    fake_device.shell.return_value = shell_conn
+    fake_client = MagicMock()
+    fake_client.device.return_value = fake_device
+
+    gw = AdbutilsAdbGateway(client=fake_client)
+    proc = gw.open_stream('SER-PTY', 'getevent -lt', timeout=None, pty=True)
+
+    assert isinstance(proc, AdbStreamProcess)
+    shell_conn.conn.settimeout.assert_not_called()

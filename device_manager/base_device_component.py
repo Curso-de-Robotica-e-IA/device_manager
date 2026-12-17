@@ -74,7 +74,7 @@ class BaseDeviceComponent:
         capture_output: bool = False,
     ) -> CompletedProcess[str]:
         """Template helper to execute an ADB command targeting this device."""
-        return execute_adb_command(
+        result = execute_adb_command(
             command=command,
             comm_uris=[self.current_comm_uri],
             shell=shell,
@@ -82,3 +82,4 @@ class BaseDeviceComponent:
             capture_output=capture_output,
             gateway=self._gateway,
         )
+        return result[0] if isinstance(result, list) else result

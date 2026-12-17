@@ -413,3 +413,17 @@ def test_adb_pairing_defaults_start_and_exact_gateway_calls_and_logs(
         == 'Failed to pair device with code: uri=10.0.0.2:44444 output=rejected'
         for r in caplog.records
     )
+
+
+def test_pair_device_with_pairing_code_alias(mocker: MockerFixture) -> None:
+    from device_manager.connection.adb_pairing import AdbPairing
+
+    gw = mocker.MagicMock()
+    gw.run.return_value = mocker.MagicMock(
+        stdout='Successfully paired to 192.168.1.2:37000'
+    )
+    pairing = AdbPairing(gateway=gw)
+    assert (
+        pairing.pair_device_with_pairing_code('192.168.1.2:37000', '123456')
+        is True
+    )

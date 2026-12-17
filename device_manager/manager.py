@@ -78,8 +78,12 @@ class DeviceManager:
         self.close()
 
     def close(self) -> None:
-        """Release underlying discovery and connection resources."""
-        self.connector.close()
+        """Release underlying UI backend, discovery, and connection resources."""
+        try:
+            if hasattr(self._ui_backend, 'close'):
+                self._ui_backend.close()
+        finally:
+            self.connector.close()
 
     def _register_device(self, serial: str) -> None:
         """Create and register a DeviceObjects aggregate for `serial`."""
@@ -182,13 +186,14 @@ class DeviceManager:
         if cached is not None:
             return cached
         try:
-            res = execute_adb_command(
+            raw_res = execute_adb_command(
                 command='getprop ro.serialno',
                 comm_uris=[endpoint],
                 shell=True,
                 capture_output=True,
                 gateway=getattr(self.connector, '_gateway', None),
             )
+            res = raw_res[0]
             serial = (res.stdout or '').strip() if res.returncode == 0 else ''
             if serial:
                 self._endpoint_serial_cache[endpoint] = serial
@@ -400,6 +405,21 @@ class DeviceManager:
         device = self._devices.get(serial_number)
         return device.device_actions if device is not None else None
 
+    def _resolve_comm_uri(self, uri: str) -> str:
+        """Translate a logical serial number to `ip:port` when connected over Wi-Fi."""
+        service_info = self.connector.connection_info.get(uri)
+        if service_info is not None:
+            if service_info.connection == ConnectionType.USB:
+                return uri
+            return f'{service_info.ip}:{service_info.port}'
+
+        if ':' not in uri:
+            for endpoint, cached_serial in self._endpoint_serial_cache.items():
+                if cached_serial == uri:
+                    return endpoint
+
+        return uri
+
     def execute_adb_command(
         self,
         command: str,
@@ -408,7 +428,7 @@ class DeviceManager:
         subprocess_check_flag: bool = False,
         capture_output: bool = False,
         **kwargs: str,
-    ) -> CompletedProcess[str]:
+    ) -> list[CompletedProcess[str]]:
         """Executes a custom adb command on all connected devices.
         Additional arguments and keyword arguments can be provided to
         customize the command, which will be added to the end of the command
@@ -439,7 +459,6 @@ class DeviceManager:
         Returns:
             CompletedProcess: The result of the command execution.
         """
-        uris: list[str] | None = comm_uris
         if comm_uris is None:
             uris = []
             for serial in self._devices:
@@ -451,11 +470,16 @@ class DeviceManager:
                     uris.append(serial)
                 else:
                     uris.append(f'{service_info.ip}:{service_info.port}')
-
-        if not isinstance(uris, (list, tuple)):
-            raise TypeError(
-                f'comm_uris must be a list, tuple or None, got {type(comm_uris)}',  # noqa
+        else:
+            if not isinstance(comm_uris, (list, tuple)):
+                raise TypeError(
+                    f'comm_uris must be a list, tuple or None, got {type(comm_uris)}',  # noqa
+                )
+            resolved = [self._resolve_comm_uri(uri) for uri in comm_uris]
+            uris = (
+                tuple(resolved) if isinstance(comm_uris, tuple) else resolved
             )
+
         return execute_adb_command(
             command=command,
             comm_uris=uris,

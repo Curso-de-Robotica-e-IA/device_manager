@@ -1,7 +1,6 @@
 import logging
 import subprocess
 import warnings
-from time import sleep
 
 from device_manager.adb_gateway import AdbGateway, resolve_gateway
 from device_manager.cli.qrcode_viewer import show_qr_window
@@ -40,8 +39,13 @@ class ConnectionManager:
             ['adb', 'start-server'],
             check=self.__subprocess_check_flag,
         )
-        self.__discovery.start()
-        sleep(2)
+        try:
+            self.__discovery.start()
+        except OSError as exc:
+            logger.warning(
+                'mDNS discovery unavailable (%s); continuing without wireless mDNS discovery.',
+                exc,
+            )
 
     def _get_gateway(self) -> AdbGateway:
         return resolve_gateway(self._gateway, subprocess.run)
