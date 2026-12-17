@@ -49,9 +49,11 @@ class AppInfo(BaseDeviceComponent):
             The value of the specified property if found, otherwise None.
         """
         grep_lines = grep(self.dumpsys, property_name)
-        if len(grep_lines) > 0:
-            value = grep_lines[0].strip().split('=')[1]
-            return value
+        for raw_line in grep_lines:
+            line = raw_line.strip()
+            if '=' in line:
+                return line.split('=', 1)[1]
+        return None
 
     def get_action(self, action: str) -> str:
         """Checks if a specific action exists in the application's
