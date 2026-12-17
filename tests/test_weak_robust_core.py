@@ -474,7 +474,8 @@ def test_weak_robust_remaining_branches_async() -> None:
     pairing._zeroconf_zombies = [MagicMock()] * (pairing._max_zc_instances + 1)
     pairing._zeroconf = None
     with pytest.raises(
-        RuntimeError, match='Exceeded maximum number of AsyncZeroconf instances'
+        RuntimeError,
+        match='Exceeded maximum number of AsyncZeroconf instances',
     ):
         pairing._new_zeroconf_instance()
     assert pairing._zeroconf is None

@@ -297,7 +297,7 @@ wheels = [
 
 [[package]]
 name = "device-manager"
-version = "2.2.1b1"
+version = "2.2.1b2"
 source = { virtual = "." }
 dependencies = [
     { name = "adbutils" },
