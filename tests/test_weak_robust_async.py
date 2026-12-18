@@ -87,7 +87,7 @@ def test_async_adb_pairing_start_stop_and_zombies(
     mock_azc = mock_azc_cls.return_value
     mock_azc.async_close = AsyncMock()
     mock_browser_cls = mocker.patch(
-        'device_manager.asyncio_dm.async_adb_pairing.ServiceBrowser'
+        'device_manager.asyncio_dm.async_adb_pairing.AsyncServiceBrowser'
     )
     mock_fin = mocker.patch(
         'device_manager.asyncio_dm.async_adb_pairing.finalize'
@@ -172,7 +172,7 @@ def test_async_adb_pairing_weak_robust_invalid(
                 'device_manager.asyncio_dm.async_adb_pairing.AsyncZeroconf'
             )
             mocker.patch(
-                'device_manager.asyncio_dm.async_adb_pairing.ServiceBrowser',
+                'device_manager.asyncio_dm.async_adb_pairing.AsyncServiceBrowser',
                 side_effect=RuntimeError('boom'),
             )
             await pairing.start()

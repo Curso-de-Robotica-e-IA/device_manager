@@ -7,7 +7,13 @@ from weakref import finalize
 
 import qrcode
 from qrcode.image.base import BaseImage
-from zeroconf import InterfaceChoice, IPVersion, ServiceBrowser, Zeroconf
+from zeroconf import (
+    InterfaceChoice,
+    IPVersion,
+    ServiceStateChange,
+    Zeroconf,
+)
+from zeroconf.asyncio import AsyncServiceBrowser
 
 from device_manager.asyncio_dm.async_mdns_listener import AsyncMDnsListener
 from device_manager.asyncio_dm.async_zeroconf import AsyncZeroconf
@@ -51,7 +57,7 @@ class AsyncAdbPairing:
         self._context = MDnsContext()
         self._started = False
         self._subprocess_check_flag = subprocess_check_flag
-        self._browser: ServiceBrowser | None = None
+        self._browser: AsyncServiceBrowser | None = None
         self._finalize: finalize[Any, Any] | None = None
         self._max_zc_instances = max_zeroconf_instances
         self._zeroconf_zombies: list[AsyncZeroconf] = []
@@ -61,7 +67,7 @@ class AsyncAdbPairing:
         return self._started
 
     @property
-    def browser(self) -> ServiceBrowser | None:
+    def browser(self) -> AsyncServiceBrowser | None:
         return self._browser
 
     @property
@@ -135,15 +141,37 @@ class AsyncAdbPairing:
             )
             if self._zeroconf is None:
                 raise AttributeError('zeroconf not configured')
+            listener = AsyncMDnsListener(
+                self._context,
+                self._service_re_filter,
+                self._service_type,
+            )
+            azc = self._zeroconf
+
+            def _on_state_change(
+                zeroconf: Zeroconf,
+                service_type: str,
+                name: str,
+                state_change: ServiceStateChange,
+            ) -> None:
+                if state_change is ServiceStateChange.Added:
+                    asyncio.ensure_future(
+                        listener.add_service(azc, service_type, name)
+                    )
+                elif state_change is ServiceStateChange.Updated:
+                    asyncio.ensure_future(
+                        listener.update_service(azc, service_type, name)
+                    )
+                elif state_change is ServiceStateChange.Removed:
+                    asyncio.ensure_future(
+                        listener.remove_service(azc, service_type, name)
+                    )
+
             try:
-                self._browser = ServiceBrowser(
-                    self._zeroconf,  # type: ignore[arg-type]
+                self._browser = AsyncServiceBrowser(
+                    self._zeroconf.zeroconf,
                     self._service_type,
-                    AsyncMDnsListener(
-                        self._context,
-                        self._service_re_filter,
-                        self._service_type,
-                    ),
+                    handlers=[_on_state_change],
                 )
             except RuntimeError as exc:
                 raise RuntimeError(
@@ -157,7 +185,6 @@ class AsyncAdbPairing:
 
             self._finalize = finalize(self._zeroconf, atexit)
             self._started = True
-            self._browser._async_start()  # pyright: ignore[reportPrivateUsage]
             await asyncio.sleep(5)
 
     async def stop_pair_listener(self) -> None:
