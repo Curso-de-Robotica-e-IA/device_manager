@@ -41,7 +41,6 @@ class AsyncAdbPairing:
         service_regex_filter: str | None = None,
         subprocess_check_flag: bool = False,
         password: str | None = None,
-        max_zeroconf_instances: int = 10,
     ) -> None:
         self._name = service_name
         self._passwd = password if password is not None else create_password()
@@ -59,8 +58,6 @@ class AsyncAdbPairing:
         self._subprocess_check_flag = subprocess_check_flag
         self._browser: AsyncServiceBrowser | None = None
         self._finalize: finalize[Any, Any] | None = None
-        self._max_zc_instances = max_zeroconf_instances
-        self._zeroconf_zombies: list[AsyncZeroconf] = []
 
     @property
     def service_browser_started(self) -> bool:
@@ -105,18 +102,14 @@ class AsyncAdbPairing:
     def has_device_to_pairing(self) -> bool:
         return len(self._context.get_online_service()) > 0
 
-    def _new_zeroconf_instance(
+    async def _new_zeroconf_instance(
         self,
         interfaces: InterfacesType = InterfaceChoice.Default,
         unicast: bool = False,
         ip_version: IPVersion | None = None,
     ) -> None:
-        if len(self._zeroconf_zombies) > self._max_zc_instances:
-            raise RuntimeError(
-                'Exceeded maximum number of AsyncZeroconf instances.'
-            )
         if self._zeroconf is not None:
-            self._zeroconf_zombies.append(self._zeroconf)
+            await self._zeroconf.async_close()
             self._zeroconf = None
         raw_zc = Zeroconf(
             interfaces=interfaces,
@@ -135,7 +128,7 @@ class AsyncAdbPairing:
     ) -> None:
         """Start the asynchronous ServiceBrowser to listen for pairing services."""
         if not self._started:
-            self._new_zeroconf_instance(
+            await self._new_zeroconf_instance(
                 interfaces=interfaces,
                 unicast=unicast,
                 ip_version=ip_version,

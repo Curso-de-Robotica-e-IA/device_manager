@@ -117,7 +117,6 @@ def test_async_adb_pairing_defaults_args_and_logs(
     default_p = AsyncAdbPairing(password='123456')
     assert default_p._name == 'robot-celular'
     assert default_p._subprocess_check_flag is False
-    assert default_p._max_zc_instances == 10
     assert default_p.qrcode_string == 'WIFI:T:ADB;S:robot-celular;P:123456;;'
 
     # _new_zeroconf_instance exact Zeroconf kwargs + zombie boundary
@@ -143,9 +142,7 @@ def test_async_adb_pairing_defaults_args_and_logs(
         service_regex_filter='adb-([A-Z0-9]+)',
         subprocess_check_flag=False,
         password='654321',
-        max_zeroconf_instances=1,
     )
-    p._zeroconf_zombies = [MagicMock()]
 
     # update_qrcode and set_password
     old_qr = p.qrcode

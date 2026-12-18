@@ -467,22 +467,10 @@ def test_weak_robust_remaining_branches_sync(
 def test_weak_robust_remaining_branches_async() -> None:
     import asyncio
 
-    from device_manager.asyncio_dm.async_adb_pairing import AsyncAdbPairing
     from device_manager.asyncio_dm.async_mdns_listener import AsyncMDnsListener
     from device_manager.connection.utils.mdns_context import MDnsContext
 
-    # 1. AsyncAdbPairing._new_zeroconf_instance when zombies exceed max_zc_instances
-    pairing = AsyncAdbPairing(password='123456')
-    pairing._zeroconf_zombies = [MagicMock()] * (pairing._max_zc_instances + 1)
-    pairing._zeroconf = None
-    with pytest.raises(
-        RuntimeError,
-        match='Exceeded maximum number of AsyncZeroconf instances',
-    ):
-        pairing._new_zeroconf_instance()
-    assert pairing._zeroconf is None
-
-    # 2. AsyncMDnsListener: update/remove/add when async_get_service_info returns None
+    # AsyncMDnsListener: update/remove/add when async_get_service_info returns None
     ctx = MDnsContext()
     listener = AsyncMDnsListener(ctx)
 

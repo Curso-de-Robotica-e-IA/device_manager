@@ -324,7 +324,6 @@ def test_adb_pairing_defaults_start_and_exact_gateway_calls_and_logs(
     assert default_pairing._subprocess_check_flag is False
     assert default_pairing._session._service_type == PAIRING_SERVICE_TYPE
     assert default_pairing._session._service_re_filter is None
-    assert default_pairing._session._max_zc_instances == 10
 
     mock_session = MagicMock()
     gw = MagicMock()

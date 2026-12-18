@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 class MdnsBrowserSession:
     """Reusable composition component managing Zeroconf & ServiceBrowser
-    lifecycle, finalizers, and zombie instance tracking.
+    lifecycle and finalizers.
     """
 
     def __init__(
@@ -24,21 +24,18 @@ class MdnsBrowserSession:
         context: MDnsContext,
         service_type: str,
         service_re_filter: str | None = None,
-        max_zeroconf_instances: int = 10,
         zeroconf_factory: Callable[..., Zeroconf] | None = None,
         browser_factory: Callable[..., ServiceBrowser] | None = None,
     ) -> None:
         self._context = context
         self._service_type = service_type
         self._service_re_filter = service_re_filter
-        self._max_zc_instances = max_zeroconf_instances
         self._zeroconf_factory = zeroconf_factory
         self._browser_factory = browser_factory
         self._zeroconf: Zeroconf | None = None
         self._browser: ServiceBrowser | None = None
         self._finalize: weakref.finalize[Any, Any] | None = None
         self._started = False
-        self._zeroconf_zombies: list[Zeroconf] = []
 
     @property
     def started(self) -> bool:
@@ -62,19 +59,16 @@ class MdnsBrowserSession:
     ) -> None:
         if self._started:
             return
-        if len(self._zeroconf_zombies) <= self._max_zc_instances:
-            if self._zeroconf is not None:
-                self._zeroconf_zombies.append(self._zeroconf)
-                self._zeroconf = None
-            zc_factory = self._zeroconf_factory or Zeroconf
-            self._zeroconf = zc_factory(
-                interfaces=interfaces,
-                unicast=unicast,
-                ip_version=ip_version,
-                apple_p2p=False,
-            )
-        if self._zeroconf is None:
-            raise AttributeError('Zeroconf not configured')
+        if self._zeroconf is not None:
+            self._zeroconf.close()
+            self._zeroconf = None
+        zc_factory = self._zeroconf_factory or Zeroconf
+        self._zeroconf = zc_factory(
+            interfaces=interfaces,
+            unicast=unicast,
+            ip_version=ip_version,
+            apple_p2p=False,
+        )
         try:
             browser_factory = self._browser_factory or ServiceBrowser
             self._browser = browser_factory(

@@ -38,7 +38,6 @@ class AdbPairing:
         service_regex_filter: str | None = None,
         subprocess_check_flag: bool = False,
         password: str | None = None,
-        max_zeroconf_instances: int = 10,
         gateway: AdbGateway | None = None,
         session: MdnsBrowserSession | None = None,
     ) -> None:
@@ -60,7 +59,6 @@ class AdbPairing:
                 context=self._context,
                 service_type=PAIRING_SERVICE_TYPE,
                 service_re_filter=service_regex_filter,
-                max_zeroconf_instances=max_zeroconf_instances,
             )
         )
 

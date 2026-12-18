@@ -98,7 +98,7 @@ def test_async_adb_pairing_start_stop_and_zombies(
         new=AsyncMock(),
     )
 
-    pairing = AsyncAdbPairing(password='123456', max_zeroconf_instances=1)
+    pairing = AsyncAdbPairing(password='123456')
 
     async def _run() -> None:
         await pairing.start()
@@ -116,12 +116,12 @@ def test_async_adb_pairing_start_stop_and_zombies(
         assert pairing.service_browser_started is False
         assert pairing.browser is None
 
-        # Restart moves previous zeroconf to zombies
+        # Restart closes previous zeroconf instead of leaking it
         await pairing.start()
-        assert len(pairing._zeroconf_zombies) == 1
+        mock_azc.async_close.assert_awaited_once()
 
         await pairing.stop_pair_listener()
-        mock_azc.async_close.assert_awaited_once()
+        assert mock_azc.async_close.await_count == 2
         assert pairing.service_browser_started is False
 
     asyncio.run(_run())

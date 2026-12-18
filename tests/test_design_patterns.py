@@ -275,7 +275,6 @@ def test_mdns_session_defaults_factory_args_zombies_and_logs(
         zeroconf_factory=zc_factory,
         browser_factory=browser_factory,
     )
-    assert session._max_zc_instances == 10
 
     with caplog.at_level(
         logging.DEBUG, logger='device_manager.connection.utils.mdns_session'
@@ -327,7 +326,6 @@ def test_mdns_session_exact_error_messages_and_zombie_boundary() -> None:
     session = MdnsBrowserSession(
         context=ctx,
         service_type='_adb._tcp.local.',
-        max_zeroconf_instances=1,
         zeroconf_factory=lambda **kw: MagicMock(),
         browser_factory=lambda zc, st, lst: MagicMock(),
     )
@@ -335,21 +333,10 @@ def test_mdns_session_exact_error_messages_and_zombie_boundary() -> None:
     with pytest.raises(AttributeError, match=r'^ServiceBrowser not started$'):
         session.stop()
 
-    session._zeroconf_zombies = [MagicMock()]
-    session._zeroconf = MagicMock()
+    old_zc = MagicMock()
+    session._zeroconf = old_zc
     session.start()
-    assert len(session._zeroconf_zombies) == 2
-
-    session2 = MdnsBrowserSession(
-        context=ctx,
-        service_type='_adb._tcp.local.',
-        max_zeroconf_instances=0,
-        zeroconf_factory=lambda **kw: MagicMock(),
-        browser_factory=lambda zc, st, lst: MagicMock(),
-    )
-    session2._zeroconf_zombies = [MagicMock()]
-    with pytest.raises(AttributeError, match=r'^Zeroconf not configured$'):
-        session2.start()
+    old_zc.close.assert_called_once_with()
 
     def failing_browser(zc, st, lst):
         raise RuntimeError('boom')

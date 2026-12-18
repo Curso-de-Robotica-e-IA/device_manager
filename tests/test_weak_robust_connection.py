@@ -312,24 +312,20 @@ def test_mdns_listener_extract_info_weak_robust_invalid() -> None:
 
 def test_mdns_browser_session_zombies_and_limit() -> None:
     ctx = MDnsContext()
-    mock_zc = MagicMock()
+    zcs = [MagicMock(), MagicMock()]
+    it = iter(zcs)
     session = MdnsBrowserSession(
         context=ctx,
         service_type='_adb-tls-connect._tcp.local.',
-        max_zeroconf_instances=0,
-        zeroconf_factory=lambda **kwargs: mock_zc,
+        zeroconf_factory=lambda **kwargs: next(it),
         browser_factory=lambda *args: MagicMock(),
     )
     session.start()
-    session.stop()
+    session._started = False
     session.start()
-    assert len(session._zeroconf_zombies) == 0
-
-    # Exceed max_zeroconf_instances when _zeroconf is None
+    zcs[0].close.assert_called_once_with()
     session.stop()
-    session._zeroconf_zombies = [MagicMock()]
-    with pytest.raises(AttributeError, match='Zeroconf not configured'):
-        session.start()
+    zcs[1].close.assert_called_once_with()
 
 
 def test_usb_strategy_validate_passes_exact_serial() -> None:
