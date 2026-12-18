@@ -187,7 +187,5 @@ def test_pull_pictures_preserves_value_error_and_disconnected_error(
         camera_actions.pull_pictures(file_dest)
 
     camera_actions.validate_connection_callback = lambda: False
-    with pytest.raises(
-        DeviceDisconnectedError, match='Cannot pull pictures'
-    ):
+    with pytest.raises(DeviceDisconnectedError, match='Cannot pull pictures'):
         camera_actions.pull_pictures(tmp_path)

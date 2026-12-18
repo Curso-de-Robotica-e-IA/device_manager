@@ -241,8 +241,7 @@ def test_check_adb_dependencies_newer_major_with_lower_minor_succeeds(
             args=args,
             returncode=0,
             stdout=(
-                'Android Debug Bridge version 2.0.0\n'
-                'Version 36.0.0-12147458\n'
+                'Android Debug Bridge version 2.0.0\nVersion 36.0.0-12147458\n'
             ),
             stderr='',
         ),
