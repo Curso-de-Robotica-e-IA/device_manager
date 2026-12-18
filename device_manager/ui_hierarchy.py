@@ -1,5 +1,6 @@
 import base64
 import logging
+import threading
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -45,6 +46,16 @@ class NativeResidentUiBackend:
         self._timeout = timeout
         self._min_sdk = min_sdk
         self._sessions: dict[str, Any] = {}
+        self._locks_guard = threading.Lock()
+        self._device_locks: dict[str, threading.RLock] = {}
+
+    def _get_lock(self, comm_uri: str) -> threading.RLock:
+        with self._locks_guard:
+            lock = self._device_locks.get(comm_uri)
+            if lock is None:
+                lock = threading.RLock()
+                self._device_locks[comm_uri] = lock
+            return lock
 
     def _get_client(self) -> Any:
         if self._client is None:
@@ -80,41 +91,43 @@ class NativeResidentUiBackend:
             [comm_uri] if comm_uri is not None else list(self._sessions.keys())
         )
         for uri in targets:
-            conn = self._sessions.pop(uri, None)
-            if conn is not None:
-                try:
-                    conn.conn.sendall(b'QUIT\n')
-                except Exception:  # noqa: S110
-                    pass
-                conn.close()
+            with self._get_lock(uri):
+                conn = self._sessions.pop(uri, None)
+                if conn is not None:
+                    try:
+                        conn.conn.sendall(b'QUIT\n')
+                    except Exception:  # noqa: S110
+                        pass
+                    conn.close()
 
     def dump_xml(self, comm_uri: str) -> str | None:
         """Request an immediate XML dump from the resident `app_process`."""
         if not self._dex_path.exists():
             return None
-        try:
-            conn = self._ensure_session(comm_uri)
-            conn.conn.sendall(b'DUMP\n')
-            chunks: list[bytes] = []
-            while True:
-                data: bytes = conn.conn.recv(8192)
-                if not data:
-                    self.close(comm_uri)
-                    return None
-                chunks.append(data)
-                joined = b''.join(chunks).decode('utf-8', errors='replace')
-                if END_TAG in joined:
-                    return extract_ui_hierarchy_xml(joined)
-        except UnsupportedAndroidVersionError:
-            raise
-        except Exception:
-            logger.debug(
-                'NativeResidentUiBackend failed for %s.',
-                comm_uri,
-                exc_info=True,
-            )
-            self.close(comm_uri)
-            return None
+        with self._get_lock(comm_uri):
+            try:
+                conn = self._ensure_session(comm_uri)
+                conn.conn.sendall(b'DUMP\n')
+                chunks: list[bytes] = []
+                while True:
+                    data: bytes = conn.conn.recv(8192)
+                    if not data:
+                        self.close(comm_uri)
+                        return None
+                    chunks.append(data)
+                    joined = b''.join(chunks).decode('utf-8', errors='replace')
+                    if END_TAG in joined:
+                        return extract_ui_hierarchy_xml(joined)
+            except UnsupportedAndroidVersionError:
+                raise
+            except Exception:
+                logger.debug(
+                    'NativeResidentUiBackend failed for %s.',
+                    comm_uri,
+                    exc_info=True,
+                )
+                self.close(comm_uri)
+                return None
 
     @staticmethod
     def _recv_framed_image(sock: Any) -> str | None:
@@ -143,53 +156,57 @@ class NativeResidentUiBackend:
         """Capture a PNG or JPEG screenshot via `UiAutomation.takeScreenshot()`."""
         if not self._dex_path.exists():
             return None
-        try:
-            conn = self._ensure_session(comm_uri)
-            cmd = b'SCREENSHOT_JPEG\n' if fmt == 'jpeg' else b'SCREENSHOT\n'
-            conn.conn.sendall(cmd)
-            payload = self._recv_framed_image(conn.conn)
-            if not payload or payload == 'ERR':
-                if payload is None:
-                    self.close(comm_uri)
+        with self._get_lock(comm_uri):
+            try:
+                conn = self._ensure_session(comm_uri)
+                cmd = (
+                    b'SCREENSHOT_JPEG\n' if fmt == 'jpeg' else b'SCREENSHOT\n'
+                )
+                conn.conn.sendall(cmd)
+                payload = self._recv_framed_image(conn.conn)
+                if not payload or payload == 'ERR':
+                    if payload is None:
+                        self.close(comm_uri)
+                    return None
+                return base64.b64decode(payload)
+            except UnsupportedAndroidVersionError:
+                raise
+            except Exception:
+                logger.debug(
+                    'NativeResidentUiBackend.take_screenshot failed for %s.',
+                    comm_uri,
+                    exc_info=True,
+                )
+                self.close(comm_uri)
                 return None
-            return base64.b64decode(payload)
-        except UnsupportedAndroidVersionError:
-            raise
-        except Exception:
-            logger.debug(
-                'NativeResidentUiBackend.take_screenshot failed for %s.',
-                comm_uri,
-                exc_info=True,
-            )
-            self.close(comm_uri)
-            return None
 
     def save_screenshot(self, comm_uri: str, remote_path: str) -> bool:
         """Save a JPEG screenshot directly to `remote_path` on the device."""
         if not self._dex_path.exists():
             return False
-        try:
-            conn = self._ensure_session(comm_uri)
-            conn.conn.sendall(f'SCREENSHOT_FILE {remote_path}\n'.encode())
-            chunks: list[bytes] = []
-            while True:
-                data: bytes = conn.conn.recv(4096)
-                if not data:
-                    self.close(comm_uri)
-                    return False
-                chunks.append(data)
-                joined = b''.join(chunks).decode('ascii', errors='ignore')
-                if 'FILE_OK' in joined:
-                    return True
-                if 'FILE_ERR' in joined:
-                    return False
-        except UnsupportedAndroidVersionError:
-            raise
-        except Exception:
-            logger.debug(
-                'NativeResidentUiBackend.save_screenshot failed for %s.',
-                comm_uri,
-                exc_info=True,
-            )
-            self.close(comm_uri)
-            return False
+        with self._get_lock(comm_uri):
+            try:
+                conn = self._ensure_session(comm_uri)
+                conn.conn.sendall(f'SCREENSHOT_FILE {remote_path}\n'.encode())
+                chunks: list[bytes] = []
+                while True:
+                    data: bytes = conn.conn.recv(4096)
+                    if not data:
+                        self.close(comm_uri)
+                        return False
+                    chunks.append(data)
+                    joined = b''.join(chunks).decode('ascii', errors='ignore')
+                    if 'FILE_OK' in joined:
+                        return True
+                    if 'FILE_ERR' in joined:
+                        return False
+            except UnsupportedAndroidVersionError:
+                raise
+            except Exception:
+                logger.debug(
+                    'NativeResidentUiBackend.save_screenshot failed for %s.',
+                    comm_uri,
+                    exc_info=True,
+                )
+                self.close(comm_uri)
+                return False
