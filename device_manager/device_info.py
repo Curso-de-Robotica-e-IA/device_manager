@@ -298,7 +298,7 @@ class DeviceInfo(BaseDeviceComponent):
         )
         if output is None:
             return False
-        return output.strip() != '0'
+        return output.strip() not in {'', '0', 'null'}
 
     @property
     def is_airplane_mode_enabled(self) -> bool:
