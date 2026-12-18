@@ -78,10 +78,13 @@ class DeviceActions(BaseDeviceComponent):
     ) -> bool:
         """Finds a UI element by text/content-desc in the screen XML and taps its center."""
         if xml_content is None:
-            res = self._run_adb(
-                'uiautomator dump /dev/tty', capture_output=True
-            )
-            xml_content = extract_ui_hierarchy_xml(res.stdout or '') or ''
+            if self._ui_backend is not None:
+                xml_content = self._ui_backend.dump_xml(self.current_comm_uri)
+            if xml_content is None:
+                res = self._run_adb(
+                    'uiautomator dump /dev/tty', capture_output=True
+                )
+                xml_content = extract_ui_hierarchy_xml(res.stdout or '') or ''
 
         center = find_text_bounds_center(xml_content, text, exact=exact)
         if center is None:
