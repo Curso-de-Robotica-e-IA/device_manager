@@ -75,10 +75,10 @@ def parse_getprop(
             prop_dict[key_value[0][1:-1]] = key_value[1][1:-1]
 
     base_result: dict[str, str] = {
-        'serial_number': prop_dict['ro.serialno'],
-        'brand': prop_dict['ro.product.manufacturer'],
-        'model': prop_dict['ro.product.model'],
-        'android_version': prop_dict['ro.build.version.release'],
+        'serial_number': prop_dict.get('ro.serialno', ''),
+        'brand': prop_dict.get('ro.product.manufacturer', ''),
+        'model': prop_dict.get('ro.product.model', ''),
+        'android_version': prop_dict.get('ro.build.version.release', ''),
     }
     if extra_keys is not None:
         for key in extra_keys:
