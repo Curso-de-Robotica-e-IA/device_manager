@@ -142,7 +142,17 @@ class MDnsListener(ServiceListener):
         if info is None:
             return None
         try:
-            ip = f'{socket.inet_ntoa(info.addresses[0])}'
+            addresses = info.addresses
+            if isinstance(addresses, (list, tuple)):
+                ipv4_addr = next(
+                    (addr for addr in addresses if len(addr) == 4),
+                    None,
+                )
+                if ipv4_addr is None:
+                    return None
+                ip = socket.inet_ntoa(ipv4_addr)
+            else:
+                ip = socket.inet_ntoa(addresses[0])
             port = info.port
             if port is None:
                 raise ValueError('Port not detected')
