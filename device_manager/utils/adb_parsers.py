@@ -33,16 +33,20 @@ LOCATION_MODES: dict[str, str] = {
 }
 
 
+_ACTIVITY_COMPONENT_RE = re.compile(
+    r'[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+/[^\s}]+'
+)
+
+
 def parse_current_activity(output: str) -> str:
     """Extracts the top resumed activity package/class from dumpsys output."""
     grep_lines = grep(output, 'mCurrentFocus')
     if not grep_lines:
         return 'No activity'
-    package_pattern = re.compile(r'com\.[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)*')
-    result = re.findall(package_pattern, grep_lines[0])
-    if not result:
+    match = _ACTIVITY_COMPONENT_RE.search(grep_lines[0])
+    if not match:
         return 'No activity'
-    return '/'.join(result)
+    return match.group(0)
 
 
 def parse_bool_flag(output: str, key: str) -> bool:
