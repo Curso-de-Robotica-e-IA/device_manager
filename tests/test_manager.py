@@ -331,3 +331,37 @@ def test_close_stops_started_adb_pair_listener(mocker: MockerFixture) -> None:
 
     pair_mock.stop_pair_listener.assert_called_once()
     connector.close.assert_called_once()
+
+
+def test_ui_session_closed_on_disconnect_and_usb_upgrade(
+    mocker: MockerFixture,
+) -> None:
+    from device_manager.components.object_manager import ObjectManager
+
+    connector = mocker.MagicMock()
+    connector.connection_info = ObjectManager()
+    connector.connection_info.add(
+        'DEV1', ServiceInfo('DEV1', '10.0.0.1', 5555, ConnectionType.WIFI)
+    )
+    connector.usb_scanner.list_connected_devices.return_value = [
+        ServiceInfo('DEV1', '', 0, ConnectionType.USB)
+    ]
+    ui_backend = mocker.MagicMock()
+
+    dm = DeviceManager(
+        check_dependencies=False,
+        connector=connector,
+        ui_backend=ui_backend,
+    )
+    dm.load_connected_usb_devices()
+    ui_backend.close.assert_called_once_with('10.0.0.1:5555')
+
+    ui_backend.close.reset_mock()
+
+    def _stop(serials: list[str]) -> bool:
+        connector.connection_info.remove('DEV1')
+        return True
+
+    connector.stop_connection.side_effect = _stop
+    assert dm.disconnect_devices('DEV1') is True
+    ui_backend.close.assert_called_once_with('DEV1')

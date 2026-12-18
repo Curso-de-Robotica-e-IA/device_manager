@@ -92,6 +92,10 @@ class DeviceManager:
             finally:
                 self.connector.close()
 
+    def _close_ui_session(self, comm_uri: str) -> None:
+        if hasattr(self._ui_backend, 'close'):
+            self._ui_backend.close(comm_uri)
+
     def _register_device(self, serial: str) -> None:
         """Create and register a DeviceObjects aggregate for `serial`."""
         if serial not in self._devices:
@@ -322,6 +326,9 @@ class DeviceManager:
                 if existing_info is None:
                     self.connector.connection_info.add(serial, service)
                 elif existing_info.connection == ConnectionType.WIFI:
+                    self._close_ui_session(
+                        f'{existing_info.ip}:{existing_info.port}'
+                    )
                     self.connector.connection_info.edit(serial, service)
                 serials_by_type[ConnectionType.USB].append(serial)
                 continue
@@ -376,10 +383,15 @@ class DeviceManager:
             bool: True if the disconnection was successful, False otherwise.
         """
         serial_number_list = list(serial_number)
+        previous_uris = {
+            serial: self._resolve_comm_uri(serial)
+            for serial in serial_number_list
+        }
         success_op = self.connector.stop_connection(serial_number_list)
         for serial in serial_number_list:
             sbn = self.connector.connection_info.get(serial)
             if sbn is None:  # Should Be None
+                self._close_ui_session(previous_uris[serial])
                 self._devices.pop(serial, None)
         if success_op:
             logger.info('Disconnected devices: serials=%s', serial_number_list)
@@ -556,6 +568,7 @@ class DeviceManager:
             if existing is None:
                 self.connector.connection_info.add(serial, service)
             elif existing.connection == ConnectionType.WIFI:
+                self._close_ui_session(f'{existing.ip}:{existing.port}')
                 self.connector.connection_info.edit(serial, service)
 
             self._register_device(serial)
