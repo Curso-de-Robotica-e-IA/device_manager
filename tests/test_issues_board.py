@@ -58,7 +58,8 @@ def test_wifi_strategy_falls_back_to_full_reconnect_when_targeted_fails() -> (
         WifiConnectionStrategy().validate(connector, svc, force_reconnect=True)
         is True
     )
-    connector.disconnect.assert_called_once_with()
+    connector.disconnect.assert_not_called()
+    connector.disconnect_device.assert_called_once_with('10.0.0.2:5555')
     connector.connect_all_devices.assert_called_once_with()
 
 

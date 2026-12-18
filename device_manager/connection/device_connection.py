@@ -254,12 +254,19 @@ class DeviceConnection:
         for serial_number in serial_numbers:
             self.__connect_with_fix_port(serial_number)
 
+    def disconnect_device(self, comm_uri: str) -> None:
+        """Disconnect a single device endpoint without killing the ADB server."""
+        self._get_gateway().run(
+            ['adb', 'disconnect', comm_uri],
+            check=self.__subprocess_check_flag,
+        )
+
     def start_connection(self, selected_devices: list[str]) -> list[str]:
         """Starts the connection process for the selected devices.
         This method establishes a first connection with the selected devices,
-        changing the ADB port the `fixed_port` if necessary. After that, it
-        disconnects the current connection, and then reconnects to all devices
-        in the `connection_info` attribute.
+        changing the ADB port to `fixed_port` if necessary, then disconnects
+        and reconnects each selected device on `fixed_port` without killing
+        the ADB server.
 
         Args:
             selected_devices (List[str]): A list of serial numbers of the
@@ -271,9 +278,11 @@ class DeviceConnection:
         """
         connecteds: list[str] = []
         for selected_serial_num in selected_devices:
-            self.establish_first_connection(selected_serial_num)
-        self.disconnect()
-        self.connect_all_devices()
+            if self.establish_first_connection(selected_serial_num):
+                self.disconnect_device(
+                    self.build_comm_uri(selected_serial_num)
+                )
+                self.__connect_with_fix_port(selected_serial_num)
         for selected_serial_num in selected_devices:
             if self.is_connected(selected_serial_num):
                 connecteds.append(selected_serial_num)

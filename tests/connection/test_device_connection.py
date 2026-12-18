@@ -44,7 +44,9 @@ def test_validate_connection_does_not_recurse_infinitely(
         'establish_first_connection',
         return_value=False,
     )
-    mock_disconnect = mocker.patch.object(device_connection, 'disconnect')
+    mock_disconnect = mocker.patch.object(
+        device_connection, 'disconnect_device'
+    )
     mock_connect_all = mocker.patch.object(
         device_connection, 'connect_all_devices'
     )
@@ -55,7 +57,7 @@ def test_validate_connection_does_not_recurse_infinitely(
 
     assert result is False
     mock_establish.assert_called_once_with('WIFI01')
-    mock_disconnect.assert_called_once()
+    mock_disconnect.assert_called_once_with('192.168.1.50:5555')
     mock_connect_all.assert_called_once()
 
 

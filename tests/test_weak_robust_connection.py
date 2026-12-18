@@ -438,7 +438,8 @@ def test_wifi_strategy_validate_force_reconnect_logs_exact_warning(
 
     assert result is True
     connector.establish_first_connection.assert_called_once_with('WIFI-2')
-    connector.disconnect.assert_called_once_with()
+    connector.disconnect.assert_not_called()
+    connector.disconnect_device.assert_called_once_with('10.0.0.2:5555')
     connector.connect_all_devices.assert_called_once_with()
     assert connector.validate_connection.call_count == 2
     expected_msg = (
