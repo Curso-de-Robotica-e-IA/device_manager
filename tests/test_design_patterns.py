@@ -205,14 +205,10 @@ def test_device_prompt_cli(mocker: MockerFixture) -> None:
 
 
 def test_async_adb_pairing_decoupled_from_sync_lsp() -> None:
-    from collections.abc import MutableMapping
-
     from device_manager.asyncio_dm.async_adb_pairing import AsyncAdbPairing
-    from device_manager.components.object_manager import ObjectManager
     from device_manager.connection.adb_pairing import AdbPairing
 
     assert not issubclass(AsyncAdbPairing, AdbPairing)
-    assert isinstance(ObjectManager(), MutableMapping)
 
 
 def test_device_info_native_xml_via_injected_gateway() -> None:

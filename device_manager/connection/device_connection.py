@@ -3,7 +3,6 @@ import subprocess
 from types import TracebackType
 
 from device_manager.adb_gateway import AdbGateway, resolve_gateway
-from device_manager.components.object_manager import ObjectManager
 from device_manager.connection.connection_manager import (
     ConnectionManager,
 )
@@ -48,7 +47,7 @@ class DeviceConnection:
             subprocess_check_flag=self.__subprocess_check_flag,
             gateway=self._gateway,
         )
-        self.connection_info: ObjectManager[ServiceInfo] = ObjectManager()
+        self.connection_info: dict[str, ServiceInfo] = {}
         self.fixed_port = fixed_port
 
     def _get_gateway(self) -> AdbGateway:
@@ -195,9 +194,8 @@ class DeviceConnection:
                 )
 
         if connection is not None:
-            if self.connection_info.get(device_serial_number) is not None:
-                self.connection_info.remove(device_serial_number)
-            self.connection_info.add(connection.serial_number, connection)
+            self.connection_info.pop(device_serial_number, None)
+            self.connection_info[connection.serial_number] = connection
             connection_port = self.connection_info.get(
                 connection.serial_number
             )
@@ -314,7 +312,7 @@ class DeviceConnection:
         for idx, serial_num in enumerate(selected_devices):
             device = self.connection_info.get(serial_num)
             if device is not None and device.connection == ConnectionType.USB:
-                self.connection_info.remove(serial_num)
+                self.connection_info.pop(serial_num, None)
                 all_ops[idx] = True
                 continue
             selected_uri = self.build_comm_uri(serial_num)
@@ -326,7 +324,7 @@ class DeviceConnection:
             )
             if result.stdout == f'disconnected {selected_uri}\n':
                 all_ops[idx] = True
-                self.connection_info.remove(serial_num)
+                self.connection_info.pop(serial_num, None)
 
         if all(all_ops):
             return True

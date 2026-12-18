@@ -324,12 +324,12 @@ class DeviceManager:
             ):
                 existing_info = self.connector.connection_info.get(serial)
                 if existing_info is None:
-                    self.connector.connection_info.add(serial, service)
+                    self.connector.connection_info[serial] = service
                 elif existing_info.connection == ConnectionType.WIFI:
                     self._close_ui_session(
                         f'{existing_info.ip}:{existing_info.port}'
                     )
-                    self.connector.connection_info.edit(serial, service)
+                    self.connector.connection_info[serial] = service
                 serials_by_type[ConnectionType.USB].append(serial)
                 continue
 
@@ -345,7 +345,7 @@ class DeviceManager:
                         connection=ConnectionType.WIFI,
                     )
                     if self.connector.connection_info.get(serial) is None:
-                        self.connector.connection_info.add(serial, tcp_svc)
+                        self.connector.connection_info[serial] = tcp_svc
                     connected_serials.append(serial)
                     continue
 
@@ -566,10 +566,10 @@ class DeviceManager:
             serial = service.serial_number
             existing = self.connector.connection_info.get(serial)
             if existing is None:
-                self.connector.connection_info.add(serial, service)
+                self.connector.connection_info[serial] = service
             elif existing.connection == ConnectionType.WIFI:
                 self._close_ui_session(f'{existing.ip}:{existing.port}')
-                self.connector.connection_info.edit(serial, service)
+                self.connector.connection_info[serial] = service
 
             self._register_device(serial)
 

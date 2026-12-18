@@ -33,7 +33,7 @@ def test_validate_connection_does_not_recurse_infinitely(
         port=5555,
         connection=ConnectionType.WIFI,
     )
-    device_connection.connection_info.add('WIFI01', wifi_dev)
+    device_connection.connection_info['WIFI01'] = wifi_dev
     device_connection.connection.check_wireless_adb_service_for.return_value = ConnectionInfoStatus.DOWN
     device_connection.connection.check_devices_adb_connection.return_value = (
         False
@@ -66,8 +66,8 @@ def test_build_comm_uri_and_is_connected(
 ) -> None:
     usb_dev = ServiceInfo('USB01', '', 0, ConnectionType.USB)
     wifi_dev = ServiceInfo('WIFI01', '192.168.1.20', 5555, ConnectionType.WIFI)
-    device_connection.connection_info.add('USB01', usb_dev)
-    device_connection.connection_info.add('WIFI01', wifi_dev)
+    device_connection.connection_info['USB01'] = usb_dev
+    device_connection.connection_info['WIFI01'] = wifi_dev
 
     assert device_connection.build_comm_uri('USB01') == 'USB01'
     assert device_connection.build_comm_uri('WIFI01') == '192.168.1.20:5555'
@@ -89,8 +89,8 @@ def test_build_comm_uri_and_is_connected(
         device_connection.is_connected('UNKNOWN', devices_connected=adb_out)
         is False
     )
-    device_connection.connection_info.add(
-        '01', ServiceInfo('01', '', 0, ConnectionType.USB)
+    device_connection.connection_info['01'] = ServiceInfo(
+        '01', '', 0, ConnectionType.USB
     )
     assert (
         device_connection.is_connected('01', devices_connected=adb_out)
@@ -106,7 +106,7 @@ def test_stop_connection(
         device_connection.stop_connection([])
 
     wifi_dev = ServiceInfo('WIFI01', '192.168.1.20', 5555, ConnectionType.WIFI)
-    device_connection.connection_info.add('WIFI01', wifi_dev)
+    device_connection.connection_info['WIFI01'] = wifi_dev
     mocker.patch(
         'device_manager.connection.device_connection.subprocess.run',
         return_value=subprocess.CompletedProcess(
@@ -125,7 +125,7 @@ def test_stop_connection_usb_removes_without_adb_disconnect(
     mocker: MockerFixture,
 ) -> None:
     usb_dev = ServiceInfo('USB01', '', 0, ConnectionType.USB)
-    device_connection.connection_info.add('USB01', usb_dev)
+    device_connection.connection_info['USB01'] = usb_dev
     mock_run = mocker.patch(
         'device_manager.connection.device_connection.subprocess.run',
     )
@@ -139,11 +139,11 @@ def test_connect_all_devices_skips_usb_devices(
     device_connection: DeviceConnection,
     mocker: MockerFixture,
 ) -> None:
-    device_connection.connection_info.add(
-        'USB01', ServiceInfo('USB01', '', 0, ConnectionType.USB)
+    device_connection.connection_info['USB01'] = ServiceInfo(
+        'USB01', '', 0, ConnectionType.USB
     )
-    device_connection.connection_info.add(
-        'WIFI01', ServiceInfo('WIFI01', '192.168.1.20', 5555, ConnectionType.WIFI)
+    device_connection.connection_info['WIFI01'] = ServiceInfo(
+        'WIFI01', '192.168.1.20', 5555, ConnectionType.WIFI
     )
     mock_run = mocker.patch(
         'device_manager.connection.device_connection.subprocess.run',

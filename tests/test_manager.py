@@ -48,7 +48,6 @@ def test_device_manager_nested_device_properties_and_usb_priority() -> None:
     import subprocess
     from unittest.mock import MagicMock
 
-    from device_manager.components.object_manager import ObjectManager
     from device_manager.connection.device_connection import DeviceConnection
     from device_manager.connection.utils.connection_type import ConnectionType
     from device_manager.connection.utils.service_info import ServiceInfo
@@ -82,11 +81,11 @@ def test_device_manager_nested_device_properties_and_usb_priority() -> None:
 
     # 2. Nested properties: connected ⊆ available ⊆ visible, unauthorized ⊆ visible
     conn = MagicMock()
-    conn_info: ObjectManager[ServiceInfo] = ObjectManager()
+    conn_info: dict[str, ServiceInfo] = {}
     wifi_registered = ServiceInfo(
         '0088157940', '192.168.155.42', 5555, ConnectionType.WIFI
     )
-    conn_info.add('0088157940', wifi_registered)
+    conn_info['0088157940'] = wifi_registered
     conn.connection_info = conn_info
     conn.usb_scanner.list_connected_devices.return_value = []
     conn.list_adb_device_states.return_value = {
@@ -153,13 +152,12 @@ def test_device_manager_resolves_tcp_serial_and_connects_by_serial_priority(
     import subprocess
     from unittest.mock import MagicMock
 
-    from device_manager.components.object_manager import ObjectManager
     from device_manager.connection.utils.connection_type import ConnectionType
     from device_manager.connection.utils.service_info import ServiceInfo
     from device_manager.manager import DeviceManager
 
     conn = MagicMock()
-    conn.connection_info = ObjectManager()
+    conn.connection_info = {}
     conn.usb_scanner.list_connected_devices.return_value = []
     conn.connection.available_devices.return_value = {}
     conn.visible_devices.return_value = []
@@ -245,10 +243,8 @@ def test_execute_adb_command_resolves_logical_wifi_serial_to_endpoint(
 
 
 def test_manager_remaining_coverage_branches(mocker: MockerFixture) -> None:
-    from device_manager.components.object_manager import ObjectManager
-
     connector = mocker.MagicMock()
-    connector.connection_info = ObjectManager()
+    connector.connection_info = {}
     connector.usb_scanner.list_connected_devices.return_value = []
     connector.connection.available_devices.return_value = {}
     connector.list_adb_device_states.return_value = {}
@@ -270,9 +266,8 @@ def test_manager_remaining_coverage_branches(mocker: MockerFixture) -> None:
     # connect_devices Priority 1 USB: new + upgrade from WIFI
     usb_new = ServiceInfo('USB_NEW', '', 0, ConnectionType.USB)
     usb_upg = ServiceInfo('USB_UPG', '', 0, ConnectionType.USB)
-    connector.connection_info.add(
-        'USB_UPG',
-        ServiceInfo('USB_UPG', '10.0.0.1', 5555, ConnectionType.WIFI),
+    connector.connection_info['USB_UPG'] = ServiceInfo(
+        'USB_UPG', '10.0.0.1', 5555, ConnectionType.WIFI
     )
     connector.visible_devices.return_value = [usb_new, usb_upg]
     assert dm.connect_devices('USB_NEW', 'USB_UPG') == ['USB_NEW', 'USB_UPG']
@@ -294,19 +289,17 @@ def test_manager_remaining_coverage_branches(mocker: MockerFixture) -> None:
 def test_disconnect_devices_cleans_up_on_partial_failure(
     mocker: MockerFixture,
 ) -> None:
-    from device_manager.components.object_manager import ObjectManager
-
     connector = mocker.MagicMock()
-    connector.connection_info = ObjectManager()
-    connector.connection_info.add(
-        'DEV1', ServiceInfo('DEV1', '', 0, ConnectionType.USB)
+    connector.connection_info = {}
+    connector.connection_info['DEV1'] = ServiceInfo(
+        'DEV1', '', 0, ConnectionType.USB
     )
-    connector.connection_info.add(
-        'DEV2', ServiceInfo('DEV2', '10.0.0.2', 5555, ConnectionType.WIFI)
+    connector.connection_info['DEV2'] = ServiceInfo(
+        'DEV2', '10.0.0.2', 5555, ConnectionType.WIFI
     )
 
     def _partial_stop(serials: list[str]) -> bool:
-        connector.connection_info.remove('DEV1')
+        connector.connection_info.pop('DEV1', None)
         return False
 
     connector.stop_connection.side_effect = _partial_stop
@@ -336,12 +329,10 @@ def test_close_stops_started_adb_pair_listener(mocker: MockerFixture) -> None:
 def test_ui_session_closed_on_disconnect_and_usb_upgrade(
     mocker: MockerFixture,
 ) -> None:
-    from device_manager.components.object_manager import ObjectManager
-
     connector = mocker.MagicMock()
-    connector.connection_info = ObjectManager()
-    connector.connection_info.add(
-        'DEV1', ServiceInfo('DEV1', '10.0.0.1', 5555, ConnectionType.WIFI)
+    connector.connection_info = {}
+    connector.connection_info['DEV1'] = ServiceInfo(
+        'DEV1', '10.0.0.1', 5555, ConnectionType.WIFI
     )
     connector.usb_scanner.list_connected_devices.return_value = [
         ServiceInfo('DEV1', '', 0, ConnectionType.USB)
@@ -359,7 +350,7 @@ def test_ui_session_closed_on_disconnect_and_usb_upgrade(
     ui_backend.close.reset_mock()
 
     def _stop(serials: list[str]) -> bool:
-        connector.connection_info.remove('DEV1')
+        connector.connection_info.pop('DEV1', None)
         return True
 
     connector.stop_connection.side_effect = _stop
