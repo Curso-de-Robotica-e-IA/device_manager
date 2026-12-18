@@ -201,7 +201,12 @@ class DeviceActions(BaseDeviceComponent):
     @require_connection(raise_on_disconnect=True)
     def remove_file(self, remote_path: Path) -> None:
         """Removes a file from the device."""
-        self._run_adb(f'rm {shlex.quote(str(remote_path))}')
+        remote_posix = (
+            remote_path.as_posix()
+            if isinstance(remote_path, Path)
+            else str(remote_path)
+        )
+        self._run_adb(f'rm {shlex.quote(remote_posix)}')
 
     def safe_screencap_bytes(self, *, raw: bool = False) -> bytes | None:
         """Takes a screenshot and returns image bytes in memory.
@@ -267,8 +272,13 @@ class DeviceActions(BaseDeviceComponent):
         local_path: Path,
     ) -> None:
         """Pulls a file from the device to the local machine."""
+        remote_posix = (
+            remote_path.as_posix()
+            if isinstance(remote_path, Path)
+            else str(remote_path)
+        )
         self._run_adb(
-            f'pull {shlex.quote(str(remote_path))} {shlex.quote(str(local_path))}',
+            f'pull {shlex.quote(remote_posix)} {shlex.quote(str(local_path))}',
             shell=False,
         )
 
