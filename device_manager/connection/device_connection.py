@@ -8,6 +8,7 @@ from device_manager.connection.connection_manager import (
     ConnectionManager,
 )
 from device_manager.connection.strategies import get_connection_strategy
+from device_manager.connection.utils.connection_type import ConnectionType
 from device_manager.connection.utils.mdns_context import (
     ServiceInfo,
 )
@@ -312,6 +313,11 @@ class DeviceConnection:
             raise ValueError('No devices selected to disconnect')
         all_ops: list[bool] = [False] * len(selected_devices)
         for idx, serial_num in enumerate(selected_devices):
+            device = self.connection_info.get(serial_num)
+            if device is not None and device.connection == ConnectionType.USB:
+                self.connection_info.remove(serial_num)
+                all_ops[idx] = True
+                continue
             selected_uri = self.build_comm_uri(serial_num)
             result = self._get_gateway().run(
                 ['adb', 'disconnect', selected_uri],

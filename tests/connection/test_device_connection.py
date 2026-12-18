@@ -113,6 +113,21 @@ def test_stop_connection(
     assert device_connection.connection_info.get('WIFI01') is None
 
 
+def test_stop_connection_usb_removes_without_adb_disconnect(
+    device_connection: DeviceConnection,
+    mocker: MockerFixture,
+) -> None:
+    usb_dev = ServiceInfo('USB01', '', 0, ConnectionType.USB)
+    device_connection.connection_info.add('USB01', usb_dev)
+    mock_run = mocker.patch(
+        'device_manager.connection.device_connection.subprocess.run',
+    )
+
+    assert device_connection.stop_connection(['USB01']) is True
+    assert device_connection.connection_info.get('USB01') is None
+    mock_run.assert_not_called()
+
+
 def test_device_connection_exact_commands_retries_and_logs(
     mocker,
     caplog,
