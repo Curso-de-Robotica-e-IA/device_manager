@@ -165,6 +165,7 @@ class AsyncAdbPairing:
         if self._zeroconf is None:
             raise AttributeError('zeroconf not configured')
         await self._zeroconf.async_close()
+        self._zeroconf = None
         self._browser = None
         self._started = False
 

@@ -106,6 +106,7 @@ class MdnsBrowserSession:
         if self._zeroconf is None:
             raise AttributeError('ServiceBrowser not started')
         self._zeroconf.close()
+        self._zeroconf = None
         self._browser = None
         self._started = False
         logger.debug(
