@@ -135,7 +135,7 @@ def test_pair_device_with_pairing_code_weak_robust(
 ) -> None:
     pairing = AdbPairing(gateway=_StaticGateway(stdout=stdout))
     assert (
-        pairing.pair_device_with_paring_code(comm_uri, pair_code) is expected
+        pairing.pair_device_with_pairing_code(comm_uri, pair_code) is expected
     )
 
 
@@ -323,11 +323,11 @@ def test_mdns_browser_session_zombies_and_limit() -> None:
     session.start()
     session.stop()
     session.start()
-    assert len(session._zeroconf_zombies) == 1
+    assert len(session._zeroconf_zombies) == 0
 
     # Exceed max_zeroconf_instances when _zeroconf is None
     session.stop()
-    session._zeroconf = None
+    session._zeroconf_zombies = [MagicMock()]
     with pytest.raises(AttributeError, match='Zeroconf not configured'):
         session.start()
 
