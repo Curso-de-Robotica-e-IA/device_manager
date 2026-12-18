@@ -245,11 +245,14 @@ class DeviceConnection:
         return is_valid
 
     def connect_all_devices(self) -> None:
-        """Connects to all devices in the `connection_info` attribute.
+        """Connects to all Wi-Fi devices in the `connection_info` attribute.
         This method expects that all the devices added to the `connection_info`
         attribute are available and with the correct port set."""
         serial_numbers = self.connection_info.keys()
         for serial_number in serial_numbers:
+            device = self.connection_info.get(serial_number)
+            if device is None or device.connection != ConnectionType.WIFI:
+                continue
             self.__connect_with_fix_port(serial_number)
 
     def disconnect_device(self, comm_uri: str) -> None:

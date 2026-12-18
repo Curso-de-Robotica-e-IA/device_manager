@@ -135,6 +135,30 @@ def test_stop_connection_usb_removes_without_adb_disconnect(
     mock_run.assert_not_called()
 
 
+def test_connect_all_devices_skips_usb_devices(
+    device_connection: DeviceConnection,
+    mocker: MockerFixture,
+) -> None:
+    device_connection.connection_info.add(
+        'USB01', ServiceInfo('USB01', '', 0, ConnectionType.USB)
+    )
+    device_connection.connection_info.add(
+        'WIFI01', ServiceInfo('WIFI01', '192.168.1.20', 5555, ConnectionType.WIFI)
+    )
+    mock_run = mocker.patch(
+        'device_manager.connection.device_connection.subprocess.run',
+    )
+
+    device_connection.connect_all_devices()
+    mock_run.assert_called_once_with(
+        ['adb', 'connect', '192.168.1.20:5555'],
+        shell=False,
+        check=False,
+        capture_output=False,
+        text=None,
+    )
+
+
 def test_device_connection_exact_commands_retries_and_logs(
     mocker,
     caplog,
