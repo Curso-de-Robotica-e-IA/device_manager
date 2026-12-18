@@ -53,7 +53,10 @@ def test_adbutils_gateway_lazy_client_and_fallback_paths(
 
 def test_adbutils_gateway_device_operations() -> None:
     fake_device = MagicMock()
-    fake_device.shell.side_effect = ['ok\n', b'\x89PNG']
+    fake_device.shell2.return_value = SimpleNamespace(
+        returncode=0, output='ok\n', stderr=''
+    )
+    fake_device.shell.return_value = b'\x89PNG'
     fake_client = MagicMock()
     fake_client.device.return_value = fake_device
     fallback = MagicMock()
@@ -105,7 +108,10 @@ def test_adbutils_gateway_exact_args_outputs_and_edge_fallbacks() -> None:
         args=['fallback'], returncode=0, stdout='fb', stderr=''
     )
     fake_device = MagicMock()
-    fake_device.shell.side_effect = ['out\n', b'RAW']
+    fake_device.shell2.return_value = SimpleNamespace(
+        returncode=0, output='out\n', stderr=''
+    )
+    fake_device.shell.return_value = b'RAW'
     fake_client = MagicMock()
     fake_client.list.return_value = [
         SimpleNamespace(serial='S1', state='device'),
@@ -130,7 +136,7 @@ def test_adbutils_gateway_exact_args_outputs_and_edge_fallbacks() -> None:
 
     r_sh = gw.run(['adb', '-s', 'S1', 'shell', 'echo', 'hi'])
     fake_client.device.assert_called_with(serial='S1')
-    fake_device.shell.assert_any_call(['echo', 'hi'])
+    fake_device.shell2.assert_called_once_with(['echo', 'hi'])
     assert r_sh.args == ['adb', '-s', 'S1', 'shell', 'echo', 'hi']
     assert r_sh.stdout == 'out\n'
     assert r_sh.stderr == ''
@@ -189,3 +195,22 @@ def test_adbutils_gateway_exact_args_outputs_and_edge_fallbacks() -> None:
     assert exc_info.value.cmd == ['adb', '-s', 'S1', 'shell', 'ls']
     assert exc_info.value.output == ''
     assert exc_info.value.stderr == 'boom'
+
+
+def test_adbutils_gateway_shell_nonzero_exit_code() -> None:
+    fake_device = MagicMock()
+    fake_device.shell2.return_value = SimpleNamespace(
+        returncode=127, output='cmd not found\n', stderr=''
+    )
+    fake_client = MagicMock()
+    fake_client.device.return_value = fake_device
+    gw = AdbutilsAdbGateway(client=fake_client)
+
+    res = gw.run(['adb', '-s', 'S1', 'shell', 'missing_cmd'])
+    assert res.returncode == 127
+    assert res.stdout == 'cmd not found\n'
+
+    with pytest.raises(subprocess.CalledProcessError) as exc_info:
+        gw.run(['adb', '-s', 'S1', 'shell', 'missing_cmd'], check=True)
+    assert exc_info.value.returncode == 127
+    assert exc_info.value.output == 'cmd not found\n'

@@ -144,9 +144,19 @@ class AdbutilsAdbGateway:
                 device = client.device(serial=serial)
 
                 if subcmd == 'shell' and rest:
-                    out = device.shell(rest)
+                    res = device.shell2(rest)
+                    if check and res.returncode != 0:
+                        raise subprocess.CalledProcessError(
+                            returncode=res.returncode,
+                            cmd=cmd,
+                            output=res.output,
+                            stderr=res.stderr,
+                        )
                     return CompletedProcess(
-                        args=cmd, returncode=0, stdout=out, stderr=''
+                        args=cmd,
+                        returncode=res.returncode,
+                        stdout=res.output,
+                        stderr=res.stderr,
                     )
 
                 if subcmd == 'exec-out' and rest:
@@ -166,6 +176,8 @@ class AdbutilsAdbGateway:
                     return CompletedProcess(
                         args=cmd, returncode=0, stdout='', stderr=''
                     )
+        except subprocess.CalledProcessError:
+            raise
         except Exception as exc:
             if check:
                 raise subprocess.CalledProcessError(
