@@ -151,9 +151,11 @@ class CameraActions(BaseDeviceComponent):
                 capture_output=True,
             )
             files = result.stdout.splitlines()[:amount]
+            local_dir = shlex.quote(destination.resolve().as_posix())
             for file in files:
+                remote_file = shlex.quote(f'/sdcard/DCIM/Camera/{file}')
                 self._run_adb(
-                    f'pull /sdcard/DCIM/Camera/{file} {destination.resolve()}',
+                    f'pull {remote_file} {local_dir}',
                     shell=False,
                 )
         except Exception as e:
@@ -173,7 +175,7 @@ class CameraActions(BaseDeviceComponent):
             source.as_posix() if isinstance(source, Path) else str(source)
         )
         remote_path = (PurePosixPath(source_posix) / image_name).as_posix()
-        local_path = str((destination_dir / image_name).resolve())
+        local_path = (destination_dir / image_name).resolve().as_posix()
 
         if not self.validate_connection():
             raise DeviceDisconnectedError(
@@ -181,7 +183,9 @@ class CameraActions(BaseDeviceComponent):
             )
 
         try:
-            command = f'pull "{remote_path}" "{local_path}"'
+            command = (
+                f'pull {shlex.quote(remote_path)} {shlex.quote(local_path)}'
+            )
             result = self._run_adb(
                 command,
                 shell=False,

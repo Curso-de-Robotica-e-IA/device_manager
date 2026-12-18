@@ -109,7 +109,7 @@ def test_camera_actions_exact_adb_commands(
     dest = tmp_path / 'pics'
     cam.pull_pictures(str(dest))
     mock_exec.assert_called_with(
-        command=f'pull /sdcard/DCIM/Camera/img1.jpg {dest.resolve()}',
+        command=f'pull /sdcard/DCIM/Camera/img1.jpg {dest.resolve().as_posix()}',
         comm_uris=['SER1'],
         shell=False,
         subprocess_check_flag=True,
@@ -119,7 +119,7 @@ def test_camera_actions_exact_adb_commands(
 
     cam.pull_picture_by_name('photo.jpg', str(dest))
     mock_exec.assert_called_with(
-        command=f'pull "/sdcard/DCIM/Camera/photo.jpg" "{dest.resolve() / "photo.jpg"}"',
+        command=f'pull /sdcard/DCIM/Camera/photo.jpg {(dest.resolve() / "photo.jpg").as_posix()}',
         comm_uris=['SER1'],
         shell=False,
         subprocess_check_flag=True,
