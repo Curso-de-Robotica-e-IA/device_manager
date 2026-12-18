@@ -12,6 +12,7 @@ from device_manager.connection.utils.connection_status import (
     ConnectionInfoStatus,
 )
 from device_manager.connection.utils.service_info import ServiceInfo
+from device_manager.utils.adb_parsers import parse_adb_devices
 
 logger = logging.getLogger(__name__)
 
@@ -73,18 +74,7 @@ class ConnectionManager:
             text=True,
             check=subprocess_check_flag,
         )
-        for line in str(result.stdout).splitlines()[1:]:
-            stripped = line.strip()
-            if not stripped:
-                continue
-            parts = stripped.split('\t')
-            if (
-                len(parts) >= 2
-                and parts[0].strip() == comm_uri
-                and parts[1].strip() == 'device'
-            ):
-                return True
-        return False
+        return parse_adb_devices(str(result.stdout)).get(comm_uri) == 'device'
 
     def available_devices(self) -> dict[str, ServiceInfo]:
         """Get the list of devices that are currently online.

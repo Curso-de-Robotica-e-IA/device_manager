@@ -3,6 +3,7 @@ import subprocess
 from device_manager.adb_gateway import AdbGateway, resolve_gateway
 from device_manager.connection.utils.connection_type import ConnectionType
 from device_manager.connection.utils.service_info import ServiceInfo
+from device_manager.utils.adb_parsers import parse_adb_devices
 
 
 class UsbDeviceScanner:
@@ -24,21 +25,13 @@ class UsbDeviceScanner:
         ).stdout
 
     def list_all_devices(self) -> dict[str, str]:
-        connected_devices = self._adb_devices()
-
-        usb_serial_numbers: dict[str, str] = {}
-
-        for line in connected_devices.splitlines()[1:]:
-            striped_line = line.strip()
-
-            if striped_line:
-                parts = striped_line.split('\t')
-                if len(parts) >= 2:
-                    serial, status = parts[0], parts[1]
-                    if serial and ':' not in serial:
-                        usb_serial_numbers[serial] = status
-
-        return usb_serial_numbers
+        return {
+            serial: status
+            for serial, status in parse_adb_devices(
+                self._adb_devices()
+            ).items()
+            if ':' not in serial
+        }
 
     def validate_connection(
         self,
@@ -71,27 +64,16 @@ class UsbDeviceScanner:
         Returns:
             List[str]: A list of serial numbers of devices connected via USB.
         """
-        connected_devices = self._adb_devices()
-
-        usb_serial_numbers: list[ServiceInfo] = []
-
-        for line in connected_devices.splitlines()[1:]:
-            striped_line = line.strip()
-
-            if striped_line.endswith('\tdevice'):
-                serial = striped_line.split('\t')[0]
-
-                if serial and ':' not in serial:
-                    usb_serial_numbers.append(
-                        ServiceInfo(
-                            serial_number=serial,
-                            ip='',
-                            port=0,
-                            connection=ConnectionType.USB,
-                        )
-                    )
-
-        return usb_serial_numbers
+        return [
+            ServiceInfo(
+                serial_number=serial,
+                ip='',
+                port=0,
+                connection=ConnectionType.USB,
+            )
+            for serial, status in self.list_all_devices().items()
+            if status == 'device'
+        ]
 
     def check_authorization(self, serial_number: str) -> bool:
         """
@@ -104,15 +86,7 @@ class UsbDeviceScanner:
         Returns:
             bool: True if the device is authorized, False otherwise.
         """
-        connected_devices = self._adb_devices()
-
-        for line in connected_devices.splitlines()[1:]:
-            striped_line = line.strip()
-
-            if striped_line.startswith(serial_number):
-                if 'unauthorized' in striped_line:
-                    return False
-                elif 'device' in striped_line:
-                    return True
-
-        return False
+        return (
+            parse_adb_devices(self._adb_devices()).get(serial_number)
+            == 'device'
+        )

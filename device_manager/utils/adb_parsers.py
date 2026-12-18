@@ -38,6 +38,22 @@ _ACTIVITY_COMPONENT_RE = re.compile(
 )
 
 
+def parse_adb_devices(output: str) -> dict[str, str]:
+    """Parses `adb devices` output into `{identifier: state}`."""
+    devices: dict[str, str] = {}
+    for line in output.splitlines()[1:]:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        parts = stripped.split('\t')
+        if len(parts) < 2:
+            continue
+        dev_id = parts[0].strip()
+        if dev_id:
+            devices[dev_id] = parts[1].strip()
+    return devices
+
+
 def parse_current_activity(output: str) -> str:
     """Extracts the top resumed activity package/class from dumpsys output."""
     grep_lines = grep(output, 'mCurrentFocus')

@@ -18,6 +18,7 @@ from device_manager.exceptions.errors import (
     DeviceDisconnectedError,
     DeviceNotFoundError,
 )
+from device_manager.utils.adb_parsers import parse_adb_devices
 
 DEFAULT_FIXED_PORT = 5555
 MAX_CONNECTION_RETRIES = 5
@@ -397,13 +398,4 @@ class DeviceConnection:
 
     def list_adb_device_states(self) -> dict[str, str]:
         """Parse `adb devices` into `{identifier: state}` for both USB and Wi-Fi."""
-        devices: dict[str, str] = {}
-        for line in self._adb_devices_output().splitlines()[1:]:
-            stripped = line.strip()
-            if not stripped:
-                continue
-            parts = stripped.split('\t')
-            if len(parts) < 2:
-                continue
-            devices[parts[0].strip()] = parts[1].strip()
-        return devices
+        return parse_adb_devices(self._adb_devices_output())
