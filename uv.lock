@@ -304,9 +304,13 @@ dependencies = [
     { name = "pillow", version = "12.3.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "pillow", version = "13.0.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "qrcode" },
-    { name = "rich" },
     { name = "zeroconf", version = "0.152.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "zeroconf", version = "0.154.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+]
+
+[package.optional-dependencies]
+cli = [
+    { name = "rich" },
 ]
 
 [package.dev-dependencies]
@@ -317,6 +321,7 @@ dev = [
     { name = "pytest-cov" },
     { name = "pytest-mock" },
     { name = "pytest-socket" },
+    { name = "rich" },
     { name = "ruff" },
     { name = "taskipy" },
     { name = "uiautomator2" },
@@ -333,9 +338,10 @@ requires-dist = [
     { name = "adbutils", specifier = ">=2.0.0" },
     { name = "pillow", specifier = ">=10.0.0" },
     { name = "qrcode", specifier = ">=8.0" },
-    { name = "rich", specifier = ">=13.9.4" },
+    { name = "rich", marker = "extra == 'cli'", specifier = ">=13.9.4" },
     { name = "zeroconf", specifier = ">=0.140.1" },
 ]
+provides-extras = ["cli"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -345,6 +351,7 @@ dev = [
     { name = "pytest-cov", specifier = ">=7.1.0,<8.0.0" },
     { name = "pytest-mock", specifier = ">=3.17.0,<4.0.0" },
     { name = "pytest-socket", specifier = ">=0.7.0,<0.8" },
+    { name = "rich", specifier = ">=13.9.4" },
     { name = "ruff", specifier = ">=0.9.6,<0.10" },
     { name = "taskipy", specifier = ">=1.14.1,<2" },
     { name = "uiautomator2", specifier = ">=3.2.9" },

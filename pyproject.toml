@@ -22,6 +22,10 @@ dependencies = [
     "pillow>=10.0.0",
     "qrcode>=8.0",
     "adbutils>=2.0.0",
+]
+
+[project.optional-dependencies]
+cli = [
     "rich>=13.9.4",
 ]
 
@@ -45,6 +49,7 @@ dev = [
     "pytest-socket>=0.7.0,<0.8",
     "ipython>=8.37.0,<9",
     "uiautomator2>=3.2.9",
+    "rich>=13.9.4",
 ]
 
 [tool.uv]
