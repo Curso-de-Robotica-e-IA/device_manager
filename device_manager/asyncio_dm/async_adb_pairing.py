@@ -5,8 +5,6 @@ from contextlib import asynccontextmanager
 from typing import Any, AsyncGenerator, Sequence
 from weakref import finalize
 
-import qrcode
-from qrcode.image.base import BaseImage
 from zeroconf import (
     InterfaceChoice,
     IPVersion,
@@ -17,11 +15,8 @@ from zeroconf.asyncio import AsyncServiceBrowser
 
 from device_manager.asyncio_dm.async_mdns_listener import AsyncMDnsListener
 from device_manager.asyncio_dm.async_zeroconf import AsyncZeroconf
-from device_manager.connection.adb_pairing import AdbPairing
-from device_manager.connection.utils.mdns_context import MDnsContext
+from device_manager.connection.adb_pairing import _BaseAdbPairing
 from device_manager.connection.utils.mdns_listener import PAIRING_SERVICE_TYPE
-from device_manager.utils.qrcode import QRCode
-from device_manager.utils.util_functions import create_password
 
 InterfacesType = (
     Sequence[str | int | tuple[tuple[str, int, int], int]] | InterfaceChoice
@@ -30,9 +25,9 @@ InterfacesType = (
 logger = logging.getLogger(__name__)
 
 
-class AsyncAdbPairing:
-    """Asynchronous ADB pairing service using composition instead of inheriting
-    synchronous `AdbPairing` methods (preserving Liskov Substitution Principle).
+class AsyncAdbPairing(_BaseAdbPairing):
+    """Asynchronous ADB pairing service sharing pure pairing state with
+    `AdbPairing` without inheriting synchronous I/O methods (preserving LSP).
     """
 
     def __init__(
@@ -42,20 +37,15 @@ class AsyncAdbPairing:
         subprocess_check_flag: bool = False,
         password: str | None = None,
     ) -> None:
-        self._name = service_name
-        self._passwd = password if password is not None else create_password()
-        self._qrcode = QRCode(
-            qrcode_data=AdbPairing.generate_qrcode_string(
-                service_name=self._name,
-                password=self._passwd,
-            )
+        super().__init__(
+            service_name=service_name,
+            subprocess_check_flag=subprocess_check_flag,
+            password=password,
         )
         self._service_re_filter = service_regex_filter
         self._service_type = PAIRING_SERVICE_TYPE
         self._zeroconf: AsyncZeroconf | None = None
-        self._context = MDnsContext()
         self._started = False
-        self._subprocess_check_flag = subprocess_check_flag
         self._browser: AsyncServiceBrowser | None = None
         self._finalize: finalize[Any, Any] | None = None
 
@@ -72,35 +62,6 @@ class AsyncAdbPairing:
         if self._finalize is None:
             return False
         return self._finalize.alive
-
-    @property
-    def qrcode_string(self) -> str:
-        return AdbPairing.generate_qrcode_string(self._name, self._passwd)
-
-    @property
-    def password(self) -> str:
-        return self._passwd
-
-    @property
-    def qrcode(self) -> qrcode.QRCode[Any]:
-        return self._qrcode.qrcode_object
-
-    @property
-    def qrcode_image(self) -> BaseImage:
-        return self._qrcode.qr_image
-
-    def update_qrcode(self, new_password: bool = False) -> None:
-        if new_password:
-            self._passwd = create_password()
-        self._qrcode = QRCode(qrcode_data=self.qrcode_string)
-
-    def set_password(self, password: str, update_qrcode: bool = True) -> None:
-        self._passwd = password
-        if update_qrcode:
-            self.update_qrcode(new_password=False)
-
-    def has_device_to_pairing(self) -> bool:
-        return len(self._context.get_online_service()) > 0
 
     async def _new_zeroconf_instance(
         self,

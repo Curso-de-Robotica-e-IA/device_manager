@@ -65,7 +65,7 @@ def test_async_adb_pairing_properties_and_qrcode(
     assert pairing.has_device_to_pairing() is True
 
     mocker.patch(
-        'device_manager.asyncio_dm.async_adb_pairing.create_password',
+        'device_manager.connection.adb_pairing.create_password',
         return_value='ROTATED',
     )
     pairing.update_qrcode(new_password=True)
