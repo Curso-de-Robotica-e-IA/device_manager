@@ -153,3 +153,23 @@ def test_camera_actions_close_falls_back_when_package_fails(
         mock_exec.call_args.kwargs['command']
         == 'am force-stop com.android.camera'
     )
+
+
+def test_pull_picture_by_name_raises_on_nonzero_returncode_with_empty_stdout(
+    camera_actions: CameraActions,
+    mocker: MockerFixture,
+    tmp_path: Path,
+) -> None:
+    mocker.patch(
+        'device_manager.base_device_component.execute_adb_command',
+        return_value=[
+            subprocess.CompletedProcess(
+                args=[],
+                returncode=1,
+                stdout='',
+                stderr='remote object does not exist',
+            )
+        ],
+    )
+    with pytest.raises(RuntimeError, match='remote object does not exist'):
+        camera_actions.pull_picture_by_name('missing.jpg', tmp_path)

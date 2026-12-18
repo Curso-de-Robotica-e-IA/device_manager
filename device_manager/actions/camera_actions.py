@@ -186,12 +186,17 @@ class CameraActions(BaseDeviceComponent):
             command = (
                 f'pull {shlex.quote(remote_path)} {shlex.quote(local_path)}'
             )
-            result = self._run_adb(
+            proc = self._run_adb(
                 command,
                 shell=False,
                 capture_output=True,
-            ).stdout
-            self._validate_adb_pull_output(result, image_name)
+            )
+            if proc.returncode != 0:
+                detail = (proc.stderr or proc.stdout or '').strip()
+                raise RuntimeError(
+                    f'ADB pull failed (exit {proc.returncode}): {detail}'
+                )
+            self._validate_adb_pull_output(proc.stdout, image_name)
         except Exception as e:
             raise RuntimeError(
                 f"Failed to pull image '{image_name}': {e}"
