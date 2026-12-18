@@ -105,17 +105,20 @@ def test_connection_manager_exact_adb_args_and_logs(
     ]
     mock_disc.start.assert_called_once()
 
-    # check_devices_adb_connection exact args & matching
-    mock_run = mocker.patch(
-        'device_manager.connection.connection_manager.subprocess.run',
-        return_value=subprocess.CompletedProcess(
-            args=[],
-            returncode=0,
-            stdout='List of devices attached\n10.0.0.1:5555\tdevice\n10.0.0.2:5555\toffline\n',
+    # check_devices_adb_connection exact args & matching via gateway
+    gw.run.return_value = subprocess.CompletedProcess(
+        args=[],
+        returncode=0,
+        stdout=(
+            'List of devices attached\n'
+            '10.0.0.1:5555\tdevice\n'
+            '10.0.0.2:5555\toffline\n'
+            '10.0.0.3:5555\tunauthorized\n'
+            '10.0.0.10:55550\tdevice\n'
         ),
     )
     assert cm.check_devices_adb_connection('10.0.0.1:5555') is True
-    mock_run.assert_called_with(
+    gw.run.assert_called_with(
         ['adb', 'devices'],
         capture_output=True,
         text=True,
@@ -127,12 +130,14 @@ def test_connection_manager_exact_adb_args_and_logs(
         )
         is False
     )
-    mock_run.assert_called_with(
+    gw.run.assert_called_with(
         ['adb', 'devices'],
         capture_output=True,
         text=True,
         check=True,
     )
+    assert cm.check_devices_adb_connection('10.0.0.3:5555') is False
+    assert cm.check_devices_adb_connection('10.0.0.10:5555') is False
 
     # device_connect exact args & logs
     svc = ServiceInfo('S1', '10.0.0.1', 5555, ConnectionType.WIFI)

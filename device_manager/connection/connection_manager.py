@@ -50,14 +50,12 @@ class ConnectionManager:
     def _get_gateway(self) -> AdbGateway:
         return resolve_gateway(self._gateway, subprocess.run)
 
-    @staticmethod
     def check_devices_adb_connection(
+        self,
         comm_uri: str,
         subprocess_check_flag: bool = False,
     ) -> bool:
-        """Check if the device is connected to the adb server.
-        A device is considered as connected if it does not appear
-        as `offline` in the output of the `adb devices` command.
+        """Check if the device is connected and authorized in `adb devices`.
 
         Args:
             comm_uri (string): The communication URI of the device.
@@ -67,17 +65,24 @@ class ConnectionManager:
                 Check the subprocess documentation for more information.
 
         Returns:
-            bool: True if the device is connected, False otherwise.
+            bool: True if the device is listed as `device`, False otherwise.
         """
-        result = subprocess.run(
+        result = self._get_gateway().run(
             ['adb', 'devices'],
             capture_output=True,
             text=True,
             check=subprocess_check_flag,
         )
-        devices_lines = str(result.stdout).split('\n')
-        for info_line in devices_lines:
-            if comm_uri in info_line and 'offline' not in info_line:
+        for line in str(result.stdout).splitlines()[1:]:
+            stripped = line.strip()
+            if not stripped:
+                continue
+            parts = stripped.split('\t')
+            if (
+                len(parts) >= 2
+                and parts[0].strip() == comm_uri
+                and parts[1].strip() == 'device'
+            ):
                 return True
         return False
 
