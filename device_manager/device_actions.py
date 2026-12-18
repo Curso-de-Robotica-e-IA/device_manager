@@ -53,17 +53,6 @@ class DeviceActions(BaseDeviceComponent):
             gateway=self._gateway,
         )
 
-    def validate_connection(self) -> bool:
-        """Validates the connection to the device.
-
-        Returns:
-            bool: True if the connection is valid, False otherwise.
-        """
-        return self.device_connection.validate_connection(
-            self._serial_number,
-            force_reconnect=False,
-        )
-
     @require_connection(raise_on_disconnect=True)
     def click_by_coordinates(self, x: int, y: int) -> None:
         """Simulates a tap at the provided (x, y) coordinates."""

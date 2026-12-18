@@ -74,14 +74,14 @@ def test_camera_actions_pull_pictures_and_clear_path_valid(
     [
         pytest.param(
             'dest_is_file',
-            RuntimeError,
-            r'Failed to create destination directory: Destination must be a directory\.',
+            ValueError,
+            r'Destination must be a directory\.',
             id='[Idest1,Vc1]-pull_pictures_dest_is_file',
         ),
         pytest.param(
             'disconnected',
-            RuntimeError,
-            r'Failed to pull pictures: Device connection is not valid\.',
+            DeviceDisconnectedError,
+            r'Device connection is not valid\. Cannot pull pictures\.',
             id='[Vdest1,Ic1]-pull_pictures_disconnected',
         ),
         pytest.param(
