@@ -13,6 +13,7 @@ DEFAULT_DEX_PATH = Path(__file__).parent / 'assets' / 'dm_ui_dump.dex'
 REMOTE_DEX_PATH = '/data/local/tmp/dm_ui_dump.dex'
 SERVER_MAIN_CLASS = 'com.devicemanager.UiDumpServer'
 END_TAG = '</hierarchy>'
+END_TAG_BYTES = END_TAG.encode('ascii')
 MIN_RESIDENT_SDK = 21
 DEFAULT_RESIDENT_TIMEOUT_S = 5.0
 
@@ -108,16 +109,17 @@ class NativeResidentUiBackend:
             try:
                 conn = self._ensure_session(comm_uri)
                 conn.conn.sendall(b'DUMP\n')
-                chunks: list[bytes] = []
+                buf = bytearray()
                 while True:
                     data: bytes = conn.conn.recv(8192)
                     if not data:
                         self.close(comm_uri)
                         return None
-                    chunks.append(data)
-                    joined = b''.join(chunks).decode('utf-8', errors='replace')
-                    if END_TAG in joined:
-                        return extract_ui_hierarchy_xml(joined)
+                    buf.extend(data)
+                    if END_TAG_BYTES in buf:
+                        return extract_ui_hierarchy_xml(
+                            buf.decode('utf-8', errors='replace')
+                        )
             except UnsupportedAndroidVersionError:
                 raise
             except Exception:
@@ -131,20 +133,21 @@ class NativeResidentUiBackend:
 
     @staticmethod
     def _recv_framed_image(sock: Any) -> str | None:
-        chunks: list[bytes] = []
+        buf = bytearray()
         while True:
             data: bytes = sock.recv(65536)
             if not data:
                 return None
-            chunks.append(data)
-            joined = b''.join(chunks).decode('ascii', errors='ignore')
-            if 'IMG_ERR' in joined:
+            buf.extend(data)
+            if b'IMG_ERR' in buf:
                 return 'ERR'
-            end_idx = joined.find(':IMG_END')
+            end_idx = buf.find(b':IMG_END')
             if end_idx != -1:
-                start_idx = joined.find('IMG_BEGIN:')
+                start_idx = buf.find(b'IMG_BEGIN:')
                 if start_idx != -1:
-                    return joined[start_idx + len('IMG_BEGIN:') : end_idx]
+                    return buf[
+                        start_idx + len(b'IMG_BEGIN:') : end_idx
+                    ].decode('ascii', errors='ignore')
                 return None
 
     def take_screenshot(
@@ -188,17 +191,16 @@ class NativeResidentUiBackend:
             try:
                 conn = self._ensure_session(comm_uri)
                 conn.conn.sendall(f'SCREENSHOT_FILE {remote_path}\n'.encode())
-                chunks: list[bytes] = []
+                buf = bytearray()
                 while True:
                     data: bytes = conn.conn.recv(4096)
                     if not data:
                         self.close(comm_uri)
                         return False
-                    chunks.append(data)
-                    joined = b''.join(chunks).decode('ascii', errors='ignore')
-                    if 'FILE_OK' in joined:
+                    buf.extend(data)
+                    if b'FILE_OK' in buf:
                         return True
-                    if 'FILE_ERR' in joined:
+                    if b'FILE_ERR' in buf:
                         return False
             except UnsupportedAndroidVersionError:
                 raise
