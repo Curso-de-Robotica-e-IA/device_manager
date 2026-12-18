@@ -258,9 +258,12 @@ class DeviceManager:
         """Returns `available_devices` union `unauthorized_devices` union
         Wi-Fi devices discovered via mDNS, deduplicated.
         """
-        result: dict[str, None] = dict.fromkeys(self.available_devices)
-        for dev_id in self.unauthorized_devices:
-            result[dev_id] = None
+        states = self.connector.list_adb_device_states()
+        endpoint_map = self._endpoint_to_serial_map(states)
+        result: dict[str, None] = dict.fromkeys(self._devices.keys())
+        for dev_id, state in states.items():
+            if state in {'device', 'unauthorized'}:
+                result[endpoint_map.get(dev_id, dev_id)] = None
         mdns_devices = self.connector.connection.available_devices()
         for serial in mdns_devices:
             result[serial] = None
