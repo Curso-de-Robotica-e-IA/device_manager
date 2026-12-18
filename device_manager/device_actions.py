@@ -50,6 +50,7 @@ class DeviceActions(BaseDeviceComponent):
             subprocess_check_flag=self.subprocess_check_flag,
             comm_uri=self.current_comm_uri,
             validate_connection_callback=self.validate_connection,
+            gateway=self._gateway,
         )
 
     def validate_connection(self) -> bool:
