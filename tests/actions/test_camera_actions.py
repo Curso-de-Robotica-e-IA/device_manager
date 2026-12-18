@@ -173,3 +173,21 @@ def test_pull_picture_by_name_raises_on_nonzero_returncode_with_empty_stdout(
     )
     with pytest.raises(RuntimeError, match='remote object does not exist'):
         camera_actions.pull_picture_by_name('missing.jpg', tmp_path)
+
+
+def test_pull_pictures_preserves_value_error_and_disconnected_error(
+    camera_actions: CameraActions,
+    tmp_path: Path,
+) -> None:
+    from device_manager.exceptions.errors import DeviceDisconnectedError
+
+    file_dest = tmp_path / 'not_a_dir.txt'
+    file_dest.write_text('x', encoding='utf-8')
+    with pytest.raises(ValueError, match='Destination must be a directory'):
+        camera_actions.pull_pictures(file_dest)
+
+    camera_actions.validate_connection_callback = lambda: False
+    with pytest.raises(
+        DeviceDisconnectedError, match='Cannot pull pictures'
+    ):
+        camera_actions.pull_pictures(tmp_path)

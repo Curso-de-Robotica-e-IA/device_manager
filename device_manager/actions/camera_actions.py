@@ -130,22 +130,22 @@ class CameraActions(BaseDeviceComponent):
         amount: int = 1,
     ) -> None:
         """Pulls the last taken pictures from the device to the local machine."""
+        if isinstance(destination, str):
+            destination = Path(destination)
         try:
-            if isinstance(destination, str):
-                destination = Path(destination)
             if not destination.exists():
                 destination.mkdir(parents=True, exist_ok=True)
-            if not destination.is_dir():
-                raise ValueError('Destination must be a directory.')
         except Exception as e:
             raise RuntimeError(
                 f'Failed to create destination directory: {e}',
             ) from e
+        if not destination.is_dir():
+            raise ValueError('Destination must be a directory.')
+        if not self.validate_connection():
+            raise DeviceDisconnectedError(
+                'Device connection is not valid. Cannot pull pictures.',
+            )
         try:
-            if not self.validate_connection():
-                raise DeviceDisconnectedError(
-                    'Device connection is not valid. Cannot pull pictures.',
-                )
             result = self._run_adb(
                 'ls -t /sdcard/DCIM/Camera',
                 capture_output=True,
