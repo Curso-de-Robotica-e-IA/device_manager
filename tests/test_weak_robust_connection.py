@@ -165,13 +165,13 @@ def test_connection_manager_methods_weak_robust(mocker: MockerFixture) -> None:
     assert cm.device_connect('MISSING') is None
 
     disc.get_service_info_for.return_value = svc
-    assert cm.device_connect('DEV1') == svc
+    assert cm.device_connect('DEV1') is None
 
     mocker.patch.object(cm, 'check_devices_adb_connection', return_value=True)
     assert cm.validate_and_reconnect_device(svc) == svc
 
     mocker.patch.object(cm, 'check_devices_adb_connection', return_value=False)
-    assert cm.validate_and_reconnect_device(svc) == svc
+    assert cm.validate_and_reconnect_device(svc) is None
 
 
 def test_connection_manager_deprecated_device_pairing(

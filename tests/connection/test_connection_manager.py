@@ -165,10 +165,19 @@ def test_connection_manager_exact_adb_args_and_logs(
     with caplog.at_level(
         logging.WARNING, logger='device_manager.connection.connection_manager'
     ):
-        assert cm.device_connect('S1') == svc
+        assert cm.device_connect('S1') is None
     assert (
         'Failed to connect device: serial=S1 uri=10.0.0.1:5555' in caplog.text
     )
+
+    caplog.clear()
+    gw.run.return_value = subprocess.CompletedProcess(
+        args=[], returncode=1, stdout=''
+    )
+    with caplog.at_level(
+        logging.WARNING, logger='device_manager.connection.connection_manager'
+    ):
+        assert cm.device_connect('S1') is None
 
     caplog.clear()
     mock_disc.get_service_info_for.return_value = None

@@ -128,19 +128,22 @@ class ConnectionManager:
                 text=True,
                 check=self.__subprocess_check_flag,
             )
-            if f'failed to connect to {comm_uri}' in result.stdout:
+            if (
+                result.returncode != 0
+                or f'failed to connect to {comm_uri}' in result.stdout
+            ):
                 logger.warning(
                     'Failed to connect device: serial=%s uri=%s output=%s',
                     serial_num,
                     comm_uri,
                     result.stdout.strip(),
                 )
-            else:
-                logger.info(
-                    'Connected to device: serial=%s uri=%s',
-                    serial_num,
-                    comm_uri,
-                )
+                return None
+            logger.info(
+                'Connected to device: serial=%s uri=%s',
+                serial_num,
+                comm_uri,
+            )
         return info
 
     def check_wireless_adb_service_for(
