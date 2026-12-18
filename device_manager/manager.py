@@ -78,12 +78,19 @@ class DeviceManager:
         self.close()
 
     def close(self) -> None:
-        """Release underlying UI backend, discovery, and connection resources."""
+        """Release underlying UI backend, pairing, discovery, and connection resources."""
         try:
             if hasattr(self._ui_backend, 'close'):
                 self._ui_backend.close()
         finally:
-            self.connector.close()
+            try:
+                if (
+                    self.adb_pair is not None
+                    and self.adb_pair.service_browser_started
+                ):
+                    self.adb_pair.stop_pair_listener()
+            finally:
+                self.connector.close()
 
     def _register_device(self, serial: str) -> None:
         """Create and register a DeviceObjects aggregate for `serial`."""

@@ -318,3 +318,16 @@ def test_disconnect_devices_cleans_up_on_partial_failure(
     assert dm.disconnect_devices('DEV1', 'DEV2') is False
     assert 'DEV1' not in dm
     assert 'DEV2' in dm
+
+
+def test_close_stops_started_adb_pair_listener(mocker: MockerFixture) -> None:
+    connector = mocker.MagicMock()
+    dm = DeviceManager(check_dependencies=False, connector=connector)
+    pair_mock = mocker.MagicMock()
+    pair_mock.service_browser_started = True
+    dm.adb_pair = pair_mock
+
+    dm.close()
+
+    pair_mock.stop_pair_listener.assert_called_once()
+    connector.close.assert_called_once()
