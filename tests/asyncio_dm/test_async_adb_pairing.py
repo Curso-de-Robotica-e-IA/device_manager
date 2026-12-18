@@ -177,7 +177,7 @@ def test_async_adb_pairing_defaults_args_and_logs(
         assert mock_browser_cls.call_args.args[1] == PAIRING_SERVICE_TYPE
         handlers = mock_browser_cls.call_args.kwargs['handlers']
         assert len(handlers) == 1
-        mock_sleep.assert_awaited_once_with(5)
+        mock_sleep.assert_not_awaited()
         assert p.service_browser_started is True
 
         # Invoke finalizer atexit callback directly

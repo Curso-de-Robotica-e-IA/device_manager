@@ -131,6 +131,7 @@ class AsyncAdbPairing:
         interfaces: InterfacesType = InterfaceChoice.Default,
         unicast: bool = False,
         ip_version: IPVersion | None = None,
+        delay: float = 0.0,
     ) -> None:
         """Start the asynchronous ServiceBrowser to listen for pairing services."""
         if not self._started:
@@ -185,7 +186,8 @@ class AsyncAdbPairing:
 
             self._finalize = finalize(self._zeroconf, atexit)
             self._started = True
-            await asyncio.sleep(5)
+            if delay > 0:
+                await asyncio.sleep(delay)
 
     async def stop_pair_listener(self) -> None:
         """Stop the ServiceBrowser and close the AsyncZeroconf instance."""
