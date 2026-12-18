@@ -203,6 +203,7 @@ class DeviceInfo(BaseDeviceComponent):
             device_connection=self.device_connection,
             serial_number=self._serial_number,
             subprocess_check_flag=self.subprocess_check_flag,
+            gateway=self._gateway,
         )
 
     @property
