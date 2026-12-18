@@ -98,7 +98,6 @@ class DeviceConnection:
         Returns:
             bool: True if the device is connected, False otherwise.
         """
-        result = False
         if devices_connected is None:
             devices_connected = self._adb_devices_output()
 
@@ -107,11 +106,8 @@ class DeviceConnection:
             return False
 
         strategy = get_connection_strategy(device.connection)
-        substr = strategy.format_adb_device_entry(device)
-
-        if substr in devices_connected:
-            result = True
-        return result
+        comm_uri = strategy.build_comm_uri(device)
+        return parse_adb_devices(devices_connected).get(comm_uri) == 'device'
 
     def check_connections(self) -> bool:
         """

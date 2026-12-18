@@ -49,12 +49,9 @@ class UsbDeviceScanner:
         if devices_connected is None:
             devices_connected = self._adb_devices()
 
-        substr = f'{serial_number}\tdevice'
-
-        result = False
-        if substr in devices_connected:
-            result = True
-        return result
+        return (
+            parse_adb_devices(devices_connected).get(serial_number) == 'device'
+        )
 
     def list_connected_devices(self) -> list[ServiceInfo]:
         """

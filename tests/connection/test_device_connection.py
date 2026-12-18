@@ -89,6 +89,13 @@ def test_build_comm_uri_and_is_connected(
         device_connection.is_connected('UNKNOWN', devices_connected=adb_out)
         is False
     )
+    device_connection.connection_info.add(
+        '01', ServiceInfo('01', '', 0, ConnectionType.USB)
+    )
+    assert (
+        device_connection.is_connected('01', devices_connected=adb_out)
+        is False
+    )
 
 
 def test_stop_connection(
