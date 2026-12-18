@@ -289,3 +289,32 @@ def test_manager_remaining_coverage_branches(mocker: MockerFixture) -> None:
     # close() with ui_backend without close()
     dm.close()
     connector.close.assert_called_once()
+
+
+def test_disconnect_devices_cleans_up_on_partial_failure(
+    mocker: MockerFixture,
+) -> None:
+    from device_manager.components.object_manager import ObjectManager
+
+    connector = mocker.MagicMock()
+    connector.connection_info = ObjectManager()
+    connector.connection_info.add(
+        'DEV1', ServiceInfo('DEV1', '', 0, ConnectionType.USB)
+    )
+    connector.connection_info.add(
+        'DEV2', ServiceInfo('DEV2', '10.0.0.2', 5555, ConnectionType.WIFI)
+    )
+
+    def _partial_stop(serials: list[str]) -> bool:
+        connector.connection_info.remove('DEV1')
+        return False
+
+    connector.stop_connection.side_effect = _partial_stop
+
+    dm = DeviceManager(check_dependencies=False, connector=connector)
+    dm._register_device('DEV1')
+    dm._register_device('DEV2')
+
+    assert dm.disconnect_devices('DEV1', 'DEV2') is False
+    assert 'DEV1' not in dm
+    assert 'DEV2' in dm

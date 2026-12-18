@@ -211,6 +211,8 @@ def test_device_manager_remaining_methods_weak_robust(
 
     # disconnect_devices failure vs success
     conn.stop_connection.return_value = False
+    conn.connection_info.get.side_effect = None
+    conn.connection_info.get.return_value = usb_svc
     assert dm.disconnect_devices('USB1') is False
     assert 'USB1' in dm
 

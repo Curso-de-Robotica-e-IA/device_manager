@@ -370,11 +370,11 @@ class DeviceManager:
         """
         serial_number_list = list(serial_number)
         success_op = self.connector.stop_connection(serial_number_list)
+        for serial in serial_number_list:
+            sbn = self.connector.connection_info.get(serial)
+            if sbn is None:  # Should Be None
+                self._devices.pop(serial, None)
         if success_op:
-            for serial in serial_number_list:
-                sbn = self.connector.connection_info.get(serial)
-                if sbn is None:  # Should Be None
-                    self._devices.pop(serial, None)
             logger.info('Disconnected devices: serials=%s', serial_number_list)
         else:
             logger.warning(
