@@ -1,4 +1,5 @@
 import re
+import shlex
 from pathlib import Path, PurePosixPath
 from typing import Callable
 
@@ -74,7 +75,7 @@ class CameraActions(BaseDeviceComponent):
             camera_package = self.package() or 'com.android.camera'
         except (IndexError, ValueError):
             camera_package = 'com.android.camera'
-        self._run_adb(f'am force-stop {camera_package}')
+        self._run_adb(f'am force-stop {shlex.quote(camera_package)}')
 
     @require_connection(
         raise_on_disconnect=True,
@@ -117,7 +118,11 @@ class CameraActions(BaseDeviceComponent):
             raise DeviceDisconnectedError(
                 'Device connection is not valid. Cannot clear pictures.',
             )
-        self._run_adb(f'rm -rf {source_posix}')
+        if source_posix.endswith('/*'):
+            quoted_source = f'{shlex.quote(source_posix[:-2])}/*'
+        else:
+            quoted_source = shlex.quote(source_posix)
+        self._run_adb(f'rm -rf {quoted_source}')
 
     def pull_pictures(
         self,
@@ -125,30 +130,32 @@ class CameraActions(BaseDeviceComponent):
         amount: int = 1,
     ) -> None:
         """Pulls the last taken pictures from the device to the local machine."""
+        if isinstance(destination, str):
+            destination = Path(destination)
         try:
-            if isinstance(destination, str):
-                destination = Path(destination)
             if not destination.exists():
                 destination.mkdir(parents=True, exist_ok=True)
-            if not destination.is_dir():
-                raise ValueError('Destination must be a directory.')
         except Exception as e:
             raise RuntimeError(
                 f'Failed to create destination directory: {e}',
             ) from e
+        if not destination.is_dir():
+            raise ValueError('Destination must be a directory.')
+        if not self.validate_connection():
+            raise DeviceDisconnectedError(
+                'Device connection is not valid. Cannot pull pictures.',
+            )
         try:
-            if not self.validate_connection():
-                raise DeviceDisconnectedError(
-                    'Device connection is not valid. Cannot pull pictures.',
-                )
             result = self._run_adb(
                 'ls -t /sdcard/DCIM/Camera',
                 capture_output=True,
             )
             files = result.stdout.splitlines()[:amount]
+            local_dir = shlex.quote(destination.resolve().as_posix())
             for file in files:
+                remote_file = shlex.quote(f'/sdcard/DCIM/Camera/{file}')
                 self._run_adb(
-                    f'pull /sdcard/DCIM/Camera/{file} {destination.resolve()}',
+                    f'pull {remote_file} {local_dir}',
                     shell=False,
                 )
         except Exception as e:
@@ -168,7 +175,7 @@ class CameraActions(BaseDeviceComponent):
             source.as_posix() if isinstance(source, Path) else str(source)
         )
         remote_path = (PurePosixPath(source_posix) / image_name).as_posix()
-        local_path = str((destination_dir / image_name).resolve())
+        local_path = (destination_dir / image_name).resolve().as_posix()
 
         if not self.validate_connection():
             raise DeviceDisconnectedError(
@@ -176,13 +183,20 @@ class CameraActions(BaseDeviceComponent):
             )
 
         try:
-            command = f'pull "{remote_path}" "{local_path}"'
-            result = self._run_adb(
+            command = (
+                f'pull {shlex.quote(remote_path)} {shlex.quote(local_path)}'
+            )
+            proc = self._run_adb(
                 command,
                 shell=False,
                 capture_output=True,
-            ).stdout
-            self._validate_adb_pull_output(result, image_name)
+            )
+            if proc.returncode != 0:
+                detail = (proc.stderr or proc.stdout or '').strip()
+                raise RuntimeError(
+                    f'ADB pull failed (exit {proc.returncode}): {detail}'
+                )
+            self._validate_adb_pull_output(proc.stdout, image_name)
         except Exception as e:
             raise RuntimeError(
                 f"Failed to pull image '{image_name}': {e}"

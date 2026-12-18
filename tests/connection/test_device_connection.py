@@ -33,7 +33,7 @@ def test_validate_connection_does_not_recurse_infinitely(
         port=5555,
         connection=ConnectionType.WIFI,
     )
-    device_connection.connection_info.add('WIFI01', wifi_dev)
+    device_connection.connection_info['WIFI01'] = wifi_dev
     device_connection.connection.check_wireless_adb_service_for.return_value = ConnectionInfoStatus.DOWN
     device_connection.connection.check_devices_adb_connection.return_value = (
         False
@@ -44,7 +44,9 @@ def test_validate_connection_does_not_recurse_infinitely(
         'establish_first_connection',
         return_value=False,
     )
-    mock_disconnect = mocker.patch.object(device_connection, 'disconnect')
+    mock_disconnect = mocker.patch.object(
+        device_connection, 'disconnect_device'
+    )
     mock_connect_all = mocker.patch.object(
         device_connection, 'connect_all_devices'
     )
@@ -55,7 +57,7 @@ def test_validate_connection_does_not_recurse_infinitely(
 
     assert result is False
     mock_establish.assert_called_once_with('WIFI01')
-    mock_disconnect.assert_called_once()
+    mock_disconnect.assert_called_once_with('192.168.1.50:5555')
     mock_connect_all.assert_called_once()
 
 
@@ -64,8 +66,8 @@ def test_build_comm_uri_and_is_connected(
 ) -> None:
     usb_dev = ServiceInfo('USB01', '', 0, ConnectionType.USB)
     wifi_dev = ServiceInfo('WIFI01', '192.168.1.20', 5555, ConnectionType.WIFI)
-    device_connection.connection_info.add('USB01', usb_dev)
-    device_connection.connection_info.add('WIFI01', wifi_dev)
+    device_connection.connection_info['USB01'] = usb_dev
+    device_connection.connection_info['WIFI01'] = wifi_dev
 
     assert device_connection.build_comm_uri('USB01') == 'USB01'
     assert device_connection.build_comm_uri('WIFI01') == '192.168.1.20:5555'
@@ -87,6 +89,13 @@ def test_build_comm_uri_and_is_connected(
         device_connection.is_connected('UNKNOWN', devices_connected=adb_out)
         is False
     )
+    device_connection.connection_info['01'] = ServiceInfo(
+        '01', '', 0, ConnectionType.USB
+    )
+    assert (
+        device_connection.is_connected('01', devices_connected=adb_out)
+        is False
+    )
 
 
 def test_stop_connection(
@@ -97,7 +106,7 @@ def test_stop_connection(
         device_connection.stop_connection([])
 
     wifi_dev = ServiceInfo('WIFI01', '192.168.1.20', 5555, ConnectionType.WIFI)
-    device_connection.connection_info.add('WIFI01', wifi_dev)
+    device_connection.connection_info['WIFI01'] = wifi_dev
     mocker.patch(
         'device_manager.connection.device_connection.subprocess.run',
         return_value=subprocess.CompletedProcess(
@@ -109,6 +118,45 @@ def test_stop_connection(
 
     assert device_connection.stop_connection(['WIFI01']) is True
     assert device_connection.connection_info.get('WIFI01') is None
+
+
+def test_stop_connection_usb_removes_without_adb_disconnect(
+    device_connection: DeviceConnection,
+    mocker: MockerFixture,
+) -> None:
+    usb_dev = ServiceInfo('USB01', '', 0, ConnectionType.USB)
+    device_connection.connection_info['USB01'] = usb_dev
+    mock_run = mocker.patch(
+        'device_manager.connection.device_connection.subprocess.run',
+    )
+
+    assert device_connection.stop_connection(['USB01']) is True
+    assert device_connection.connection_info.get('USB01') is None
+    mock_run.assert_not_called()
+
+
+def test_connect_all_devices_skips_usb_devices(
+    device_connection: DeviceConnection,
+    mocker: MockerFixture,
+) -> None:
+    device_connection.connection_info['USB01'] = ServiceInfo(
+        'USB01', '', 0, ConnectionType.USB
+    )
+    device_connection.connection_info['WIFI01'] = ServiceInfo(
+        'WIFI01', '192.168.1.20', 5555, ConnectionType.WIFI
+    )
+    mock_run = mocker.patch(
+        'device_manager.connection.device_connection.subprocess.run',
+    )
+
+    device_connection.connect_all_devices()
+    mock_run.assert_called_once_with(
+        ['adb', 'connect', '192.168.1.20:5555'],
+        shell=False,
+        check=False,
+        capture_output=False,
+        text=None,
+    )
 
 
 def test_device_connection_exact_commands_retries_and_logs(

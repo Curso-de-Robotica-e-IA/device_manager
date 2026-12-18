@@ -12,6 +12,7 @@ from device_manager.connection.utils.connection_status import (
     ConnectionInfoStatus,
 )
 from device_manager.connection.utils.service_info import ServiceInfo
+from device_manager.utils.adb_parsers import parse_adb_devices
 
 logger = logging.getLogger(__name__)
 
@@ -50,14 +51,12 @@ class ConnectionManager:
     def _get_gateway(self) -> AdbGateway:
         return resolve_gateway(self._gateway, subprocess.run)
 
-    @staticmethod
     def check_devices_adb_connection(
+        self,
         comm_uri: str,
         subprocess_check_flag: bool = False,
     ) -> bool:
-        """Check if the device is connected to the adb server.
-        A device is considered as connected if it does not appear
-        as `offline` in the output of the `adb devices` command.
+        """Check if the device is connected and authorized in `adb devices`.
 
         Args:
             comm_uri (string): The communication URI of the device.
@@ -67,19 +66,15 @@ class ConnectionManager:
                 Check the subprocess documentation for more information.
 
         Returns:
-            bool: True if the device is connected, False otherwise.
+            bool: True if the device is listed as `device`, False otherwise.
         """
-        result = subprocess.run(
+        result = self._get_gateway().run(
             ['adb', 'devices'],
             capture_output=True,
             text=True,
             check=subprocess_check_flag,
         )
-        devices_lines = str(result.stdout).split('\n')
-        for info_line in devices_lines:
-            if comm_uri in info_line and 'offline' not in info_line:
-                return True
-        return False
+        return parse_adb_devices(str(result.stdout)).get(comm_uri) == 'device'
 
     def available_devices(self) -> dict[str, ServiceInfo]:
         """Get the list of devices that are currently online.
@@ -133,19 +128,22 @@ class ConnectionManager:
                 text=True,
                 check=self.__subprocess_check_flag,
             )
-            if f'failed to connect to {comm_uri}' in result.stdout:
+            if (
+                result.returncode != 0
+                or f'failed to connect to {comm_uri}' in result.stdout
+            ):
                 logger.warning(
                     'Failed to connect device: serial=%s uri=%s output=%s',
                     serial_num,
                     comm_uri,
                     result.stdout.strip(),
                 )
-            else:
-                logger.info(
-                    'Connected to device: serial=%s uri=%s',
-                    serial_num,
-                    comm_uri,
-                )
+                return None
+            logger.info(
+                'Connected to device: serial=%s uri=%s',
+                serial_num,
+                comm_uri,
+            )
         return info
 
     def check_wireless_adb_service_for(
@@ -182,4 +180,5 @@ class ConnectionManager:
 
     def close_discovery(self) -> None:
         """Close the discovery listener."""
-        self.__discovery.stop_discovery_listener()
+        if self.__discovery.service_browser_started:
+            self.__discovery.stop_discovery_listener()

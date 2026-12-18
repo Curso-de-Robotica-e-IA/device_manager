@@ -99,6 +99,10 @@ def test_device_info_properties_dimensions_and_settings(
 
     mock_exec.return_value = _cp('3\n')
     assert info.is_stay_awake_enabled is True
+    mock_exec.return_value = _cp('null\n')
+    assert info.is_stay_awake_enabled is False
+    mock_exec.return_value = _cp('\n')
+    assert info.is_stay_awake_enabled is False
 
     mock_exec.return_value = _cp('1\n')
     assert info.is_airplane_mode_enabled is True

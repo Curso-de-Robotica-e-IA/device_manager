@@ -1,6 +1,6 @@
 [project]
 name = "device_manager"
-version = "2.2.1"
+version = "2.2.2"
 description = "Python library for pairing, connecting, and interacting with Android devices via ADB."
 authors = [
     { name = "Bruno Pinheiro", email = "bruno.opinheiro@outlook.com" },
@@ -8,20 +8,22 @@ authors = [
     { name = "Jairton Falcão", email = "jairtonsff@gmail.com" },
     { name = "Lucas Correia", email = "lfpgc@softex.cin.ufpe.br" },
 ]
-requires-python = ">=3.10, <3.13"
+requires-python = ">=3.12, <3.13"
 readme = "README.md"
 license = { text = "GNU AFFERO GENERAL PUBLIC LICENSE v3.0" }
 classifiers = [
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
 ]
 dependencies = [
     "zeroconf>=0.140.1",
-    "pillow>=10.0.0",
+    "pillow>=13.0.0",
     "qrcode>=8.0",
     "adbutils>=2.0.0",
+]
+
+[project.optional-dependencies]
+cli = [
     "rich>=13.9.4",
 ]
 
@@ -44,7 +46,7 @@ dev = [
     "ruff>=0.9.6,<0.10",
     "pytest-socket>=0.7.0,<0.8",
     "ipython>=8.37.0,<9",
-    "uiautomator2>=3.2.9",
+    "rich>=13.9.4",
 ]
 
 [tool.uv]

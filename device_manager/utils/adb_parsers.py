@@ -33,16 +33,36 @@ LOCATION_MODES: dict[str, str] = {
 }
 
 
+_ACTIVITY_COMPONENT_RE = re.compile(
+    r'[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+/[^\s}]+'
+)
+
+
+def parse_adb_devices(output: str) -> dict[str, str]:
+    """Parses `adb devices` output into `{identifier: state}`."""
+    devices: dict[str, str] = {}
+    for line in output.splitlines()[1:]:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        parts = stripped.split('\t')
+        if len(parts) < 2:
+            continue
+        dev_id = parts[0].strip()
+        if dev_id:
+            devices[dev_id] = parts[1].strip()
+    return devices
+
+
 def parse_current_activity(output: str) -> str:
     """Extracts the top resumed activity package/class from dumpsys output."""
     grep_lines = grep(output, 'mCurrentFocus')
     if not grep_lines:
         return 'No activity'
-    package_pattern = re.compile(r'com\.[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)*')
-    result = re.findall(package_pattern, grep_lines[0])
-    if not result:
+    match = _ACTIVITY_COMPONENT_RE.search(grep_lines[0])
+    if not match:
         return 'No activity'
-    return '/'.join(result)
+    return match.group(0)
 
 
 def parse_bool_flag(output: str, key: str) -> bool:
@@ -71,10 +91,10 @@ def parse_getprop(
             prop_dict[key_value[0][1:-1]] = key_value[1][1:-1]
 
     base_result: dict[str, str] = {
-        'serial_number': prop_dict['ro.serialno'],
-        'brand': prop_dict['ro.product.manufacturer'],
-        'model': prop_dict['ro.product.model'],
-        'android_version': prop_dict['ro.build.version.release'],
+        'serial_number': prop_dict.get('ro.serialno', ''),
+        'brand': prop_dict.get('ro.product.manufacturer', ''),
+        'model': prop_dict.get('ro.product.model', ''),
+        'android_version': prop_dict.get('ro.build.version.release', ''),
     }
     if extra_keys is not None:
         for key in extra_keys:

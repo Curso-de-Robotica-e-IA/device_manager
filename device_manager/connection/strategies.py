@@ -120,11 +120,11 @@ class WifiConnectionStrategy:
             return True
 
         logger.warning(
-            'Targeted Wi-Fi reconnect failed; falling back to full ADB server reconnect: serial=%s uri=%s',
+            'Targeted Wi-Fi reconnect failed; disconnecting target endpoint and reconnecting: serial=%s uri=%s',
             service.serial_number,
             comm_uri,
         )
-        connector.disconnect()
+        connector.disconnect_device(comm_uri)
         connector.connect_all_devices()
 
         return connector.validate_connection(

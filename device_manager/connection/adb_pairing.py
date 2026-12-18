@@ -22,9 +22,9 @@ GenericImage = BaseImage
 logger = logging.getLogger(__name__)
 
 
-class AdbPairing:
-    """Class to pair devices using mDNS discovery via `MdnsBrowserSession`
-    composition and `AdbGateway` injection.
+class _BaseAdbPairing:
+    """Shared pairing state (QR code, password, and mDNS context) for sync and
+    async ADB pairing classes.
     """
 
     @staticmethod
@@ -35,12 +35,8 @@ class AdbPairing:
     def __init__(
         self,
         service_name: str = 'robot-celular',
-        service_regex_filter: str | None = None,
         subprocess_check_flag: bool = False,
         password: str | None = None,
-        max_zeroconf_instances: int = 10,
-        gateway: AdbGateway | None = None,
-        session: MdnsBrowserSession | None = None,
     ) -> None:
         self._name = service_name
         self._passwd = password if password is not None else create_password()
@@ -52,29 +48,6 @@ class AdbPairing:
         )
         self._context = MDnsContext()
         self._subprocess_check_flag = subprocess_check_flag
-        self._gateway = gateway
-        self._session = (
-            session
-            if session is not None
-            else MdnsBrowserSession(
-                context=self._context,
-                service_type=PAIRING_SERVICE_TYPE,
-                service_re_filter=service_regex_filter,
-                max_zeroconf_instances=max_zeroconf_instances,
-            )
-        )
-
-    @property
-    def service_browser_started(self) -> bool:
-        return self._session.started
-
-    @property
-    def browser(self) -> ServiceBrowser | None:
-        return self._session.browser
-
-    @property
-    def zeroconf_status(self) -> bool:
-        return self._session.zeroconf_status
 
     @property
     def qrcode_string(self) -> str:
@@ -102,6 +75,52 @@ class AdbPairing:
         if update_qrcode:
             self.update_qrcode(new_password=False)
 
+    def has_device_to_pairing(self) -> bool:
+        return len(self._context.get_online_service()) > 0
+
+
+class AdbPairing(_BaseAdbPairing):
+    """Class to pair devices using mDNS discovery via `MdnsBrowserSession`
+    composition and `AdbGateway` injection.
+    """
+
+    def __init__(
+        self,
+        service_name: str = 'robot-celular',
+        service_regex_filter: str | None = None,
+        subprocess_check_flag: bool = False,
+        password: str | None = None,
+        gateway: AdbGateway | None = None,
+        session: MdnsBrowserSession | None = None,
+    ) -> None:
+        super().__init__(
+            service_name=service_name,
+            subprocess_check_flag=subprocess_check_flag,
+            password=password,
+        )
+        self._gateway = gateway
+        self._session = (
+            session
+            if session is not None
+            else MdnsBrowserSession(
+                context=self._context,
+                service_type=PAIRING_SERVICE_TYPE,
+                service_re_filter=service_regex_filter,
+            )
+        )
+
+    @property
+    def service_browser_started(self) -> bool:
+        return self._session.started
+
+    @property
+    def browser(self) -> ServiceBrowser | None:
+        return self._session.browser
+
+    @property
+    def zeroconf_status(self) -> bool:
+        return self._session.zeroconf_status
+
     def start(
         self,
         interfaces: InterfacesType = InterfaceChoice.All,
@@ -114,9 +133,6 @@ class AdbPairing:
             unicast=unicast,
             ip_version=ip_version,
         )
-
-    def has_device_to_pairing(self) -> bool:
-        return len(self._context.get_online_service()) > 0
 
     def _get_gateway(self) -> AdbGateway:
         return resolve_gateway(self._gateway, subprocess.run)
@@ -174,13 +190,6 @@ class AdbPairing:
         pair_code: str,
     ) -> bool:
         """Pair a device using an ADB 6-digit wireless pairing code."""
-        return self.pair_device_with_paring_code(comm_uri, pair_code)
-
-    def pair_device_with_paring_code(
-        self,
-        comm_uri: str,
-        pair_code: str,
-    ) -> bool:
         result = self._get_gateway().run(
             ['adb', 'pair', comm_uri, pair_code],
             capture_output=True,

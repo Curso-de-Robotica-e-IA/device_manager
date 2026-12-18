@@ -117,7 +117,6 @@ def test_async_adb_pairing_defaults_args_and_logs(
     default_p = AsyncAdbPairing(password='123456')
     assert default_p._name == 'robot-celular'
     assert default_p._subprocess_check_flag is False
-    assert default_p._max_zc_instances == 10
     assert default_p.qrcode_string == 'WIFI:T:ADB;S:robot-celular;P:123456;;'
 
     # _new_zeroconf_instance exact Zeroconf kwargs + zombie boundary
@@ -125,7 +124,7 @@ def test_async_adb_pairing_defaults_args_and_logs(
         'device_manager.asyncio_dm.async_adb_pairing.Zeroconf'
     )
     mock_browser_cls = mocker.patch(
-        'device_manager.asyncio_dm.async_adb_pairing.ServiceBrowser'
+        'device_manager.asyncio_dm.async_adb_pairing.AsyncServiceBrowser'
     )
     mocker.patch(
         'device_manager.asyncio_dm.async_adb_pairing.asyncio.sleep',
@@ -143,9 +142,7 @@ def test_async_adb_pairing_defaults_args_and_logs(
         service_regex_filter='adb-([A-Z0-9]+)',
         subprocess_check_flag=False,
         password='654321',
-        max_zeroconf_instances=1,
     )
-    p._zeroconf_zombies = [MagicMock()]
 
     # update_qrcode and set_password
     old_qr = p.qrcode
@@ -175,8 +172,9 @@ def test_async_adb_pairing_defaults_args_and_logs(
             PAIRING_SERVICE_TYPE,
         )
         assert mock_browser_cls.call_args.args[1] == PAIRING_SERVICE_TYPE
-        mock_browser_cls.return_value._async_start.assert_called_once()
-        mock_sleep.assert_awaited_once_with(5)
+        handlers = mock_browser_cls.call_args.kwargs['handlers']
+        assert len(handlers) == 1
+        mock_sleep.assert_not_awaited()
         assert p.service_browser_started is True
 
         # Invoke finalizer atexit callback directly
@@ -265,5 +263,57 @@ def test_async_adb_pairing_defaults_args_and_logs(
         await p.stop_pair_listener()
         assert p.service_browser_started is False
         assert p.browser is None
+
+    asyncio.run(_run())
+
+
+def test_async_adb_pairing_schedules_listener_coroutines(
+    mocker: MockerFixture,
+) -> None:
+    from zeroconf import ServiceStateChange
+
+    mocker.patch('device_manager.asyncio_dm.async_adb_pairing.Zeroconf')
+    mock_browser_cls = mocker.patch(
+        'device_manager.asyncio_dm.async_adb_pairing.AsyncServiceBrowser'
+    )
+    mocker.patch(
+        'device_manager.asyncio_dm.async_adb_pairing.asyncio.sleep',
+        new=AsyncMock(),
+    )
+
+    zc_info = MagicMock()
+    zc_info.addresses = [b'\x7f\x00\x00\x01']
+    zc_info.port = 37123
+    zc_info.name = 'adb-SER99-xyz._adb-tls-pairing._tcp.local.'
+
+    p = AsyncAdbPairing(password='123456')
+
+    async def _run() -> None:
+        await p.start()
+        assert p._zeroconf is not None
+        p._zeroconf.async_get_service_info = AsyncMock(return_value=zc_info)
+        handler = mock_browser_cls.call_args.kwargs['handlers'][0]
+
+        handler(
+            p._zeroconf.zeroconf,
+            '_adb-tls-pairing._tcp.local.',
+            zc_info.name,
+            ServiceStateChange.Added,
+        )
+        await asyncio.gather(*[
+            t for t in asyncio.all_tasks() if t is not asyncio.current_task()
+        ])
+        assert 'adb-SER99-xyz' in p._context.get_online_service()
+
+        handler(
+            p._zeroconf.zeroconf,
+            '_adb-tls-pairing._tcp.local.',
+            zc_info.name,
+            ServiceStateChange.Removed,
+        )
+        await asyncio.gather(*[
+            t for t in asyncio.all_tasks() if t is not asyncio.current_task()
+        ])
+        assert 'adb-SER99-xyz' in p._context.get_offline_service()
 
     asyncio.run(_run())

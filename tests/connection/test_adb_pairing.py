@@ -324,7 +324,6 @@ def test_adb_pairing_defaults_start_and_exact_gateway_calls_and_logs(
     assert default_pairing._subprocess_check_flag is False
     assert default_pairing._session._service_type == PAIRING_SERVICE_TYPE
     assert default_pairing._session._service_re_filter is None
-    assert default_pairing._session._max_zc_instances == 10
 
     mock_session = MagicMock()
     gw = MagicMock()
@@ -384,7 +383,7 @@ def test_adb_pairing_defaults_start_and_exact_gateway_calls_and_logs(
         logging.INFO, logger='device_manager.connection.adb_pairing'
     ):
         assert (
-            pairing.pair_device_with_paring_code('10.0.0.2:44444', '999888')
+            pairing.pair_device_with_pairing_code('10.0.0.2:44444', '999888')
             is True
         )
     gw.run.assert_called_with(
@@ -405,7 +404,7 @@ def test_adb_pairing_defaults_start_and_exact_gateway_calls_and_logs(
         logging.WARNING, logger='device_manager.connection.adb_pairing'
     ):
         assert (
-            pairing.pair_device_with_paring_code('10.0.0.2:44444', '000000')
+            pairing.pair_device_with_pairing_code('10.0.0.2:44444', '000000')
             is False
         )
     assert any(

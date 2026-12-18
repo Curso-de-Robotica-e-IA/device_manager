@@ -109,7 +109,7 @@ def test_camera_actions_exact_adb_commands(
     dest = tmp_path / 'pics'
     cam.pull_pictures(str(dest))
     mock_exec.assert_called_with(
-        command=f'pull /sdcard/DCIM/Camera/img1.jpg {dest.resolve()}',
+        command=f'pull /sdcard/DCIM/Camera/img1.jpg {dest.resolve().as_posix()}',
         comm_uris=['SER1'],
         shell=False,
         subprocess_check_flag=True,
@@ -119,7 +119,7 @@ def test_camera_actions_exact_adb_commands(
 
     cam.pull_picture_by_name('photo.jpg', str(dest))
     mock_exec.assert_called_with(
-        command=f'pull "/sdcard/DCIM/Camera/photo.jpg" "{dest.resolve() / "photo.jpg"}"',
+        command=f'pull /sdcard/DCIM/Camera/photo.jpg {(dest.resolve() / "photo.jpg").as_posix()}',
         comm_uris=['SER1'],
         shell=False,
         subprocess_check_flag=True,
@@ -153,3 +153,39 @@ def test_camera_actions_close_falls_back_when_package_fails(
         mock_exec.call_args.kwargs['command']
         == 'am force-stop com.android.camera'
     )
+
+
+def test_pull_picture_by_name_raises_on_nonzero_returncode_with_empty_stdout(
+    camera_actions: CameraActions,
+    mocker: MockerFixture,
+    tmp_path: Path,
+) -> None:
+    mocker.patch(
+        'device_manager.base_device_component.execute_adb_command',
+        return_value=[
+            subprocess.CompletedProcess(
+                args=[],
+                returncode=1,
+                stdout='',
+                stderr='remote object does not exist',
+            )
+        ],
+    )
+    with pytest.raises(RuntimeError, match='remote object does not exist'):
+        camera_actions.pull_picture_by_name('missing.jpg', tmp_path)
+
+
+def test_pull_pictures_preserves_value_error_and_disconnected_error(
+    camera_actions: CameraActions,
+    tmp_path: Path,
+) -> None:
+    from device_manager.exceptions.errors import DeviceDisconnectedError
+
+    file_dest = tmp_path / 'not_a_dir.txt'
+    file_dest.write_text('x', encoding='utf-8')
+    with pytest.raises(ValueError, match='Destination must be a directory'):
+        camera_actions.pull_pictures(file_dest)
+
+    camera_actions.validate_connection_callback = lambda: False
+    with pytest.raises(DeviceDisconnectedError, match='Cannot pull pictures'):
+        camera_actions.pull_pictures(tmp_path)

@@ -78,12 +78,23 @@ class DeviceManager:
         self.close()
 
     def close(self) -> None:
-        """Release underlying UI backend, discovery, and connection resources."""
+        """Release underlying UI backend, pairing, discovery, and connection resources."""
         try:
             if hasattr(self._ui_backend, 'close'):
                 self._ui_backend.close()
         finally:
-            self.connector.close()
+            try:
+                if (
+                    self.adb_pair is not None
+                    and self.adb_pair.service_browser_started
+                ):
+                    self.adb_pair.stop_pair_listener()
+            finally:
+                self.connector.close()
+
+    def _close_ui_session(self, comm_uri: str) -> None:
+        if hasattr(self._ui_backend, 'close'):
+            self._ui_backend.close(comm_uri)
 
     def _register_device(self, serial: str) -> None:
         """Create and register a DeviceObjects aggregate for `serial`."""
@@ -258,9 +269,12 @@ class DeviceManager:
         """Returns `available_devices` union `unauthorized_devices` union
         Wi-Fi devices discovered via mDNS, deduplicated.
         """
-        result: dict[str, None] = dict.fromkeys(self.available_devices)
-        for dev_id in self.unauthorized_devices:
-            result[dev_id] = None
+        states = self.connector.list_adb_device_states()
+        endpoint_map = self._endpoint_to_serial_map(states)
+        result: dict[str, None] = dict.fromkeys(self._devices.keys())
+        for dev_id, state in states.items():
+            if state in {'device', 'unauthorized'}:
+                result[endpoint_map.get(dev_id, dev_id)] = None
         mdns_devices = self.connector.connection.available_devices()
         for serial in mdns_devices:
             result[serial] = None
@@ -310,9 +324,12 @@ class DeviceManager:
             ):
                 existing_info = self.connector.connection_info.get(serial)
                 if existing_info is None:
-                    self.connector.connection_info.add(serial, service)
+                    self.connector.connection_info[serial] = service
                 elif existing_info.connection == ConnectionType.WIFI:
-                    self.connector.connection_info.edit(serial, service)
+                    self._close_ui_session(
+                        f'{existing_info.ip}:{existing_info.port}'
+                    )
+                    self.connector.connection_info[serial] = service
                 serials_by_type[ConnectionType.USB].append(serial)
                 continue
 
@@ -328,7 +345,7 @@ class DeviceManager:
                         connection=ConnectionType.WIFI,
                     )
                     if self.connector.connection_info.get(serial) is None:
-                        self.connector.connection_info.add(serial, tcp_svc)
+                        self.connector.connection_info[serial] = tcp_svc
                     connected_serials.append(serial)
                     continue
 
@@ -366,12 +383,17 @@ class DeviceManager:
             bool: True if the disconnection was successful, False otherwise.
         """
         serial_number_list = list(serial_number)
+        previous_uris = {
+            serial: self._resolve_comm_uri(serial)
+            for serial in serial_number_list
+        }
         success_op = self.connector.stop_connection(serial_number_list)
+        for serial in serial_number_list:
+            sbn = self.connector.connection_info.get(serial)
+            if sbn is None:  # Should Be None
+                self._close_ui_session(previous_uris[serial])
+                self._devices.pop(serial, None)
         if success_op:
-            for serial in serial_number_list:
-                sbn = self.connector.connection_info.get(serial)
-                if sbn is None:  # Should Be None
-                    self._devices.pop(serial, None)
             logger.info('Disconnected devices: serials=%s', serial_number_list)
         else:
             logger.warning(
@@ -544,9 +566,10 @@ class DeviceManager:
             serial = service.serial_number
             existing = self.connector.connection_info.get(serial)
             if existing is None:
-                self.connector.connection_info.add(serial, service)
+                self.connector.connection_info[serial] = service
             elif existing.connection == ConnectionType.WIFI:
-                self.connector.connection_info.edit(serial, service)
+                self._close_ui_session(f'{existing.ip}:{existing.port}')
+                self.connector.connection_info[serial] = service
 
             self._register_device(serial)
 

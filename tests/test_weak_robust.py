@@ -13,7 +13,6 @@ import pytest
 from pytest_mock import MockerFixture
 
 from device_manager.adb_executor import execute_adb_command
-from device_manager.components.object_manager import ObjectManager
 from device_manager.connection.device_connection import DeviceConnection
 from device_manager.connection.utils.connection_type import ConnectionType
 from device_manager.connection.utils.service_info import ServiceInfo
@@ -257,61 +256,6 @@ def test_set_location_mode_weak_robust_invalid(
 
 
 # ============================================================================
-# 3. ObjectManager.add — N = max(2, 1) + (2 + 1) = 5
-# ============================================================================
-@pytest.mark.parametrize(
-    ('key', 'value'),
-    [
-        pytest.param('dev1', 10, id='[Vk1,Vo1]-nominal_string_key_int_value'),
-        pytest.param('', 20, id='[Vk2,Vo1]-empty_string_key_int_value'),
-    ],
-)
-def test_object_manager_add_weak_robust_valid(key: str, value: int) -> None:
-    manager: ObjectManager[int] = ObjectManager()
-    manager.add('seed', 1)
-    manager.add(key, value)
-    assert manager[key] == value
-
-
-@pytest.mark.parametrize(
-    ('key', 'value', 'expected_exc', 'match_pattern'),
-    [
-        pytest.param(
-            123,
-            10,
-            TypeError,
-            r"Key of type <class 'int'> not allowed",
-            id='[Ik1,Vo1]-int_key',
-        ),
-        pytest.param(
-            None,
-            10,
-            TypeError,
-            r"Key of type <class 'NoneType'> not allowed",
-            id='[Ik2,Vo1]-none_key',
-        ),
-        pytest.param(
-            'dev2',
-            'not-an-int',
-            TypeError,
-            r"Object of type <class 'str'> not allowed",
-            id='[Vk1,Io1]-heterogeneous_value_type',
-        ),
-    ],
-)
-def test_object_manager_add_weak_robust_invalid(
-    key: object,
-    value: object,
-    expected_exc: type[Exception],
-    match_pattern: str,
-) -> None:
-    manager: ObjectManager[int] = ObjectManager()
-    manager.add('seed', 1)
-    with pytest.raises(expected_exc, match=match_pattern):
-        manager.add(key, value)  # type: ignore[arg-type]
-
-
-# ============================================================================
 # 4. ADB Parsers — parse_bool_flag (N=5), parse_screen_dimensions (N=3),
 #    parse_display_orientation (N=6)
 # ============================================================================
@@ -519,11 +463,11 @@ def test_stop_connection_weak_robust_valid(
             )
 
     dc = DeviceConnection(gateway=FakeGateway())
-    dc.connection_info.add(
-        'WIFI1', ServiceInfo('WIFI1', '10.0.0.1', 5555, ConnectionType.WIFI)
+    dc.connection_info['WIFI1'] = ServiceInfo(
+        'WIFI1', '10.0.0.1', 5555, ConnectionType.WIFI
     )
-    dc.connection_info.add(
-        'WIFI2', ServiceInfo('WIFI2', '10.0.0.2', 5555, ConnectionType.WIFI)
+    dc.connection_info['WIFI2'] = ServiceInfo(
+        'WIFI2', '10.0.0.2', 5555, ConnectionType.WIFI
     )
 
     assert dc.stop_connection(selected) is expected_result

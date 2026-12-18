@@ -71,6 +71,12 @@ def test_validate_connection_with_and_without_output(
         )
         is False
     )
+    assert (
+        scanner.validate_connection(
+            '5554', devices_connected=ADB_DEVICES_SAMPLE
+        )
+        is False
+    )
 
 
 def test_check_authorization(mocker: MockerFixture) -> None:

@@ -51,19 +51,27 @@ def check_adb_dependencies_version(
         req_adb = adb_version.split('.')
         req_sdk = sdk_version.split('.')
 
-        for idx, level in enumerate(('major', 'minor')):
+        curr_adb_major, curr_adb_minor = int(curr_adb[0]), int(curr_adb[1])
+        req_adb_major, req_adb_minor = int(req_adb[0]), int(req_adb[1])
+        curr_sdk_major, curr_sdk_minor = int(curr_sdk[0]), int(curr_sdk[1])
+        req_sdk_major, req_sdk_minor = int(req_sdk[0]), int(req_sdk[1])
+
+        _check_version_part(
+            'adb', 'major', curr_adb_major, req_adb_major, adb_version
+        )
+        _check_version_part(
+            'Android SDK', 'major', curr_sdk_major, req_sdk_major, sdk_version
+        )
+        if curr_adb_major == req_adb_major or curr_adb_minor > req_adb_minor:
             _check_version_part(
-                'adb',
-                level,
-                int(curr_adb[idx]),
-                int(req_adb[idx]),
-                adb_version,
+                'adb', 'minor', curr_adb_minor, req_adb_minor, adb_version
             )
+        if curr_sdk_major == req_sdk_major or curr_sdk_minor > req_sdk_minor:
             _check_version_part(
                 'Android SDK',
-                level,
-                int(curr_sdk[idx]),
-                int(req_sdk[idx]),
+                'minor',
+                curr_sdk_minor,
+                req_sdk_minor,
                 sdk_version,
             )
         logger.debug(

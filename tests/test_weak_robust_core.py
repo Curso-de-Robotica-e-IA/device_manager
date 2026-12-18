@@ -74,14 +74,14 @@ def test_camera_actions_pull_pictures_and_clear_path_valid(
     [
         pytest.param(
             'dest_is_file',
-            RuntimeError,
-            r'Failed to create destination directory: Destination must be a directory\.',
+            ValueError,
+            r'Destination must be a directory\.',
             id='[Idest1,Vc1]-pull_pictures_dest_is_file',
         ),
         pytest.param(
             'disconnected',
-            RuntimeError,
-            r'Failed to pull pictures: Device connection is not valid\.',
+            DeviceDisconnectedError,
+            r'Device connection is not valid\. Cannot pull pictures\.',
             id='[Vdest1,Ic1]-pull_pictures_disconnected',
         ),
         pytest.param(
@@ -183,7 +183,7 @@ def test_device_manager_remaining_methods_weak_robust(
     dm = DeviceManager(check_dependencies=True, connector=conn)
     dm.load_connected_usb_devices()
     mock_check.assert_called_once()
-    conn.connection_info.add.assert_called_once_with('USB1', usb_svc)
+    conn.connection_info.__setitem__.assert_called_once_with('USB1', usb_svc)
 
     assert 'USB1' in repr(dm)
     assert 'USB1' in str(dm)
@@ -211,6 +211,8 @@ def test_device_manager_remaining_methods_weak_robust(
 
     # disconnect_devices failure vs success
     conn.stop_connection.return_value = False
+    conn.connection_info.get.side_effect = None
+    conn.connection_info.get.return_value = usb_svc
     assert dm.disconnect_devices('USB1') is False
     assert 'USB1' in dm
 
@@ -335,7 +337,6 @@ def test_weak_robust_remaining_branches_sync(
     mocker: MockerFixture,
 ) -> None:
     from device_manager.actions.camera_actions import CameraActions
-    from device_manager.components.object_manager import ObjectManager
     from device_manager.connection.device_connection import DeviceConnection
     from device_manager.connection.utils.mdns_context import MDnsContext
     from device_manager.connection.utils.mdns_listener import MDnsListener
@@ -365,11 +366,6 @@ def test_weak_robust_remaining_branches_sync(
     cli.check_pairing()
     cm.device_pairing.assert_not_called()
     assert cli.select_devices_to_connect() == ['D1', 'D2']
-
-    # 3. ObjectManager.edit on absent key (no-op)
-    mgr: ObjectManager[int] = ObjectManager()
-    mgr.edit('absent', 42)
-    assert 'absent' not in mgr
 
     # 4. DeviceConnection partial branches:
     #    - is_connected returns False when device is known but absent from adb output
@@ -465,22 +461,10 @@ def test_weak_robust_remaining_branches_sync(
 def test_weak_robust_remaining_branches_async() -> None:
     import asyncio
 
-    from device_manager.asyncio_dm.async_adb_pairing import AsyncAdbPairing
     from device_manager.asyncio_dm.async_mdns_listener import AsyncMDnsListener
     from device_manager.connection.utils.mdns_context import MDnsContext
 
-    # 1. AsyncAdbPairing._new_zeroconf_instance when zombies exceed max_zc_instances
-    pairing = AsyncAdbPairing(password='123456')
-    pairing._zeroconf_zombies = [MagicMock()] * (pairing._max_zc_instances + 1)
-    pairing._zeroconf = None
-    with pytest.raises(
-        RuntimeError,
-        match='Exceeded maximum number of AsyncZeroconf instances',
-    ):
-        pairing._new_zeroconf_instance()
-    assert pairing._zeroconf is None
-
-    # 2. AsyncMDnsListener: update/remove/add when async_get_service_info returns None
+    # AsyncMDnsListener: update/remove/add when async_get_service_info returns None
     ctx = MDnsContext()
     listener = AsyncMDnsListener(ctx)
 
@@ -527,7 +511,9 @@ def test_device_manager_defaults_forwarding_and_logs(
     assert dm.adb_pair is None
     assert dm.subprocess_check is False
     assert dm._devices_fixed_port == DEFAULT_FIXED_PORT
-    mock_dc_inst.connection_info.add.assert_called_once_with('USB-1', usb_svc)
+    mock_dc_inst.connection_info.__setitem__.assert_called_once_with(
+        'USB-1', usb_svc
+    )
     assert any(
         r.message == "Loaded connected USB devices: serials=['USB-1']"
         for r in caplog.records

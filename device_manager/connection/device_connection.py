@@ -3,11 +3,11 @@ import subprocess
 from types import TracebackType
 
 from device_manager.adb_gateway import AdbGateway, resolve_gateway
-from device_manager.components.object_manager import ObjectManager
 from device_manager.connection.connection_manager import (
     ConnectionManager,
 )
 from device_manager.connection.strategies import get_connection_strategy
+from device_manager.connection.utils.connection_type import ConnectionType
 from device_manager.connection.utils.mdns_context import (
     ServiceInfo,
 )
@@ -18,6 +18,7 @@ from device_manager.exceptions.errors import (
     DeviceDisconnectedError,
     DeviceNotFoundError,
 )
+from device_manager.utils.adb_parsers import parse_adb_devices
 
 DEFAULT_FIXED_PORT = 5555
 MAX_CONNECTION_RETRIES = 5
@@ -46,7 +47,7 @@ class DeviceConnection:
             subprocess_check_flag=self.__subprocess_check_flag,
             gateway=self._gateway,
         )
-        self.connection_info: ObjectManager[ServiceInfo] = ObjectManager()
+        self.connection_info: dict[str, ServiceInfo] = {}
         self.fixed_port = fixed_port
 
     def _get_gateway(self) -> AdbGateway:
@@ -96,7 +97,6 @@ class DeviceConnection:
         Returns:
             bool: True if the device is connected, False otherwise.
         """
-        result = False
         if devices_connected is None:
             devices_connected = self._adb_devices_output()
 
@@ -105,11 +105,8 @@ class DeviceConnection:
             return False
 
         strategy = get_connection_strategy(device.connection)
-        substr = strategy.format_adb_device_entry(device)
-
-        if substr in devices_connected:
-            result = True
-        return result
+        comm_uri = strategy.build_comm_uri(device)
+        return parse_adb_devices(devices_connected).get(comm_uri) == 'device'
 
     def check_connections(self) -> bool:
         """
@@ -197,9 +194,8 @@ class DeviceConnection:
                 )
 
         if connection is not None:
-            if self.connection_info.get(device_serial_number) is not None:
-                self.connection_info.remove(device_serial_number)
-            self.connection_info.add(connection.serial_number, connection)
+            self.connection_info.pop(device_serial_number, None)
+            self.connection_info[connection.serial_number] = connection
             connection_port = self.connection_info.get(
                 connection.serial_number
             )
@@ -247,19 +243,29 @@ class DeviceConnection:
         return is_valid
 
     def connect_all_devices(self) -> None:
-        """Connects to all devices in the `connection_info` attribute.
+        """Connects to all Wi-Fi devices in the `connection_info` attribute.
         This method expects that all the devices added to the `connection_info`
         attribute are available and with the correct port set."""
         serial_numbers = self.connection_info.keys()
         for serial_number in serial_numbers:
+            device = self.connection_info.get(serial_number)
+            if device is None or device.connection != ConnectionType.WIFI:
+                continue
             self.__connect_with_fix_port(serial_number)
+
+    def disconnect_device(self, comm_uri: str) -> None:
+        """Disconnect a single device endpoint without killing the ADB server."""
+        self._get_gateway().run(
+            ['adb', 'disconnect', comm_uri],
+            check=self.__subprocess_check_flag,
+        )
 
     def start_connection(self, selected_devices: list[str]) -> list[str]:
         """Starts the connection process for the selected devices.
         This method establishes a first connection with the selected devices,
-        changing the ADB port the `fixed_port` if necessary. After that, it
-        disconnects the current connection, and then reconnects to all devices
-        in the `connection_info` attribute.
+        changing the ADB port to `fixed_port` if necessary, then disconnects
+        and reconnects each selected device on `fixed_port` without killing
+        the ADB server.
 
         Args:
             selected_devices (List[str]): A list of serial numbers of the
@@ -271,9 +277,11 @@ class DeviceConnection:
         """
         connecteds: list[str] = []
         for selected_serial_num in selected_devices:
-            self.establish_first_connection(selected_serial_num)
-        self.disconnect()
-        self.connect_all_devices()
+            if self.establish_first_connection(selected_serial_num):
+                self.disconnect_device(
+                    self.build_comm_uri(selected_serial_num)
+                )
+                self.__connect_with_fix_port(selected_serial_num)
         for selected_serial_num in selected_devices:
             if self.is_connected(selected_serial_num):
                 connecteds.append(selected_serial_num)
@@ -302,6 +310,11 @@ class DeviceConnection:
             raise ValueError('No devices selected to disconnect')
         all_ops: list[bool] = [False] * len(selected_devices)
         for idx, serial_num in enumerate(selected_devices):
+            device = self.connection_info.get(serial_num)
+            if device is not None and device.connection == ConnectionType.USB:
+                self.connection_info.pop(serial_num, None)
+                all_ops[idx] = True
+                continue
             selected_uri = self.build_comm_uri(serial_num)
             result = self._get_gateway().run(
                 ['adb', 'disconnect', selected_uri],
@@ -311,7 +324,7 @@ class DeviceConnection:
             )
             if result.stdout == f'disconnected {selected_uri}\n':
                 all_ops[idx] = True
-                self.connection_info.remove(serial_num)
+                self.connection_info.pop(serial_num, None)
 
         if all(all_ops):
             return True
@@ -388,13 +401,4 @@ class DeviceConnection:
 
     def list_adb_device_states(self) -> dict[str, str]:
         """Parse `adb devices` into `{identifier: state}` for both USB and Wi-Fi."""
-        devices: dict[str, str] = {}
-        for line in self._adb_devices_output().splitlines()[1:]:
-            stripped = line.strip()
-            if not stripped:
-                continue
-            parts = stripped.split('\t')
-            if len(parts) < 2:
-                continue
-            devices[parts[0].strip()] = parts[1].strip()
-        return devices
+        return parse_adb_devices(self._adb_devices_output())

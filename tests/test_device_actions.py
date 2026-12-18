@@ -189,7 +189,7 @@ def test_file_transfer_preserves_paths_with_spaces(tmp_path: Path) -> None:
         '-s',
         'SER1',
         'pull',
-        str(remote_src),
+        '/sdcard/my captures/screen 1.png',
         str(local_dest),
     ]
     assert recorded_args[1] == [
@@ -206,7 +206,7 @@ def test_file_transfer_preserves_paths_with_spaces(tmp_path: Path) -> None:
         'SER1',
         'shell',
         'rm',
-        str(remote_src),
+        '/sdcard/my captures/screen 1.png',
     ]
 
 

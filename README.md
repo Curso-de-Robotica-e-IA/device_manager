@@ -251,7 +251,7 @@ from device_manager import AdbPairing
 
 # Manual pairing code (Android 11+ "Pair device with pairing code")
 pairing = AdbPairing()
-paired = pairing.pair_device_with_paring_code("192.168.1.42:37123", "482910")
+paired = pairing.pair_device_with_pairing_code("192.168.1.42:37123", "482910")
 print("Paired:", paired)
 
 # QR-code flow (mDNS)

@@ -135,7 +135,7 @@ def test_pair_device_with_pairing_code_weak_robust(
 ) -> None:
     pairing = AdbPairing(gateway=_StaticGateway(stdout=stdout))
     assert (
-        pairing.pair_device_with_paring_code(comm_uri, pair_code) is expected
+        pairing.pair_device_with_pairing_code(comm_uri, pair_code) is expected
     )
 
 
@@ -165,13 +165,13 @@ def test_connection_manager_methods_weak_robust(mocker: MockerFixture) -> None:
     assert cm.device_connect('MISSING') is None
 
     disc.get_service_info_for.return_value = svc
-    assert cm.device_connect('DEV1') == svc
+    assert cm.device_connect('DEV1') is None
 
     mocker.patch.object(cm, 'check_devices_adb_connection', return_value=True)
     assert cm.validate_and_reconnect_device(svc) == svc
 
     mocker.patch.object(cm, 'check_devices_adb_connection', return_value=False)
-    assert cm.validate_and_reconnect_device(svc) == svc
+    assert cm.validate_and_reconnect_device(svc) is None
 
 
 def test_connection_manager_deprecated_device_pairing(
@@ -312,24 +312,20 @@ def test_mdns_listener_extract_info_weak_robust_invalid() -> None:
 
 def test_mdns_browser_session_zombies_and_limit() -> None:
     ctx = MDnsContext()
-    mock_zc = MagicMock()
+    zcs = [MagicMock(), MagicMock()]
+    it = iter(zcs)
     session = MdnsBrowserSession(
         context=ctx,
         service_type='_adb-tls-connect._tcp.local.',
-        max_zeroconf_instances=0,
-        zeroconf_factory=lambda **kwargs: mock_zc,
+        zeroconf_factory=lambda **kwargs: next(it),
         browser_factory=lambda *args: MagicMock(),
     )
     session.start()
-    session.stop()
+    session._started = False
     session.start()
-    assert len(session._zeroconf_zombies) == 1
-
-    # Exceed max_zeroconf_instances when _zeroconf is None
+    zcs[0].close.assert_called_once_with()
     session.stop()
-    session._zeroconf = None
-    with pytest.raises(AttributeError, match='Zeroconf not configured'):
-        session.start()
+    zcs[1].close.assert_called_once_with()
 
 
 def test_usb_strategy_validate_passes_exact_serial() -> None:
@@ -438,7 +434,8 @@ def test_wifi_strategy_validate_force_reconnect_logs_exact_warning(
 
     assert result is True
     connector.establish_first_connection.assert_called_once_with('WIFI-2')
-    connector.disconnect.assert_called_once_with()
+    connector.disconnect.assert_not_called()
+    connector.disconnect_device.assert_called_once_with('10.0.0.2:5555')
     connector.connect_all_devices.assert_called_once_with()
     assert connector.validate_connection.call_count == 2
     expected_msg = (
