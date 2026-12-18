@@ -229,3 +229,27 @@ def test_check_adb_dependencies_version_exact_subprocess_and_warning_log(
         == 'ADB dependencies verified (adb=2.1.41, sdk=36.1.2-10900879)'
         for r in caplog.records
     )
+
+
+def test_check_adb_dependencies_newer_major_with_lower_minor_succeeds(
+    monkeypatch,
+    caplog,
+) -> None:
+    monkeypatch.setattr(
+        'device_manager.utils.dm_warnings.subprocess.run',
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            args=args,
+            returncode=0,
+            stdout=(
+                'Android Debug Bridge version 2.0.0\n'
+                'Version 36.0.0-12147458\n'
+            ),
+            stderr='',
+        ),
+    )
+
+    check_adb_dependencies_version(adb_version='1.1.0', sdk_version='35.1.0')
+    assert (
+        'Your current major Android SDK version might not work as intended.'
+        in caplog.text
+    )
