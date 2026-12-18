@@ -398,9 +398,18 @@ class DeviceActions(BaseDeviceComponent):
         self._run_adb('input keyevent 224')
         self._run_adb('wm dismiss-keyguard')
 
-    def take_screenshot_to_file(self, local_path: str | Path) -> Path | None:
-        """Captures PNG screenshot bytes in memory and writes them to `local_path`."""
-        img_bytes = self.safe_screencap_bytes()
+    def take_screenshot_to_file(
+        self,
+        local_path: str | Path,
+        *,
+        raw: bool = False,
+    ) -> Path | None:
+        """Captures screenshot bytes in memory and writes them to `local_path`.
+
+        When ``raw=False`` (default), writes fast JPEG bytes. When ``raw=True``,
+        writes lossless PNG bytes.
+        """
+        img_bytes = self.safe_screencap_bytes(raw=raw)
         if not img_bytes:
             return None
         dest = Path(local_path).resolve()
