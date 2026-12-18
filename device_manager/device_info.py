@@ -1,3 +1,4 @@
+import shlex
 from typing import TypedDict  # pyright: ignore[reportMissingTypeStubs]
 
 from device_manager.adb_gateway import AdbGateway
@@ -255,7 +256,7 @@ class DeviceInfo(BaseDeviceComponent):
             Optional[str]: The full path to the APK file on the device,
                 or None if the app is not installed.
         """
-        output = self._query_adb(f'pm path {package_name}')
+        output = self._query_adb(f'pm path {shlex.quote(package_name)}')
         if output is None:
             return None
         return parse_app_path(output)
@@ -319,7 +320,7 @@ class DeviceInfo(BaseDeviceComponent):
 
     def is_app_running(self, package_name: str) -> bool:
         """Checks whether `package_name` currently has an active process (`pidof`)."""
-        output = self._query_adb(f'pidof {package_name}')
+        output = self._query_adb(f'pidof {shlex.quote(package_name)}')
         return bool(output and output.strip())
 
     def get_all_touchscreens(

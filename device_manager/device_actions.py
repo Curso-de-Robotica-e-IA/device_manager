@@ -95,14 +95,16 @@ class DeviceActions(BaseDeviceComponent):
         self._run_adb(f'input swipe {x1} {y1} {x2} {y2} {time}')
 
     def _open_app_one_arg(self, package_activity: str) -> None:
-        self._run_adb(f'am start -n {package_activity}')
+        self._run_adb(f'am start -n {shlex.quote(package_activity)}')
 
     def _open_app_two_args(
         self,
         package_name: str,
         activity_name: str,
     ) -> None:
-        self._run_adb(f'am start -n {package_name}/{activity_name}')
+        self._run_adb(
+            f'am start -n {shlex.quote(f"{package_name}/{activity_name}")}'
+        )
 
     @require_connection(raise_on_disconnect=True)
     def open_app(
@@ -119,7 +121,7 @@ class DeviceActions(BaseDeviceComponent):
     @require_connection(raise_on_disconnect=True)
     def close_app(self, package_name: str) -> None:
         """Closes an application on the device using the provided package name."""
-        self._run_adb(f'am force-stop {package_name}')
+        self._run_adb(f'am force-stop {shlex.quote(package_name)}')
 
     @require_connection(raise_on_disconnect=True)
     def install_apk(
@@ -143,7 +145,7 @@ class DeviceActions(BaseDeviceComponent):
     @require_connection(raise_on_disconnect=True)
     def uninstall_apk(self, package_name: str) -> None:
         """Uninstalls an APK from the device."""
-        self._run_adb(f'pm uninstall --user 0 {package_name}')
+        self._run_adb(f'pm uninstall --user 0 {shlex.quote(package_name)}')
 
     @require_connection(raise_on_disconnect=True)
     def turn_on_screen(self) -> None:
@@ -199,7 +201,9 @@ class DeviceActions(BaseDeviceComponent):
                 f'{destination}/{image_name}.jpg',
             ):
                 return
-        self._run_adb(f'screencap -p {destination}/{image_name}.png')
+        self._run_adb(
+            f'screencap -p {shlex.quote(f"{destination}/{image_name}.png")}'
+        )
 
     @require_connection(raise_on_disconnect=True)
     def remove_file(self, remote_path: Path) -> None:
@@ -305,7 +309,7 @@ class DeviceActions(BaseDeviceComponent):
             keycode = str(key).strip()
             if not keycode:
                 raise ValueError('key must not be empty.')
-        self._run_adb(f'input keyevent {keycode}')
+        self._run_adb(f'input keyevent {shlex.quote(keycode)}')
 
     @require_connection(raise_on_disconnect=True)
     def set_location_mode(self, mode: str) -> None:
@@ -344,7 +348,10 @@ class DeviceActions(BaseDeviceComponent):
         namespace: str = 'system',
     ) -> None:
         """Sets an arbitrary Android setting via `settings put <namespace> <name> <value>`."""
-        self._run_adb(f'settings put {namespace} {setting_name} {value}')
+        self._run_adb(
+            f'settings put {shlex.quote(namespace)} '
+            f'{shlex.quote(setting_name)} {shlex.quote(value)}'
+        )
 
     @require_connection(raise_on_disconnect=True)
     def start_app(
@@ -370,7 +377,7 @@ class DeviceActions(BaseDeviceComponent):
                     parts.extend(['--ef', key, str(val)])
                 else:
                     parts.extend(['--es', key, str(val)])
-        self._run_adb(' '.join(parts))
+        self._run_adb(shlex.join(parts))
 
     @require_connection(raise_on_disconnect=True)
     def wake_up_screen(self) -> None:

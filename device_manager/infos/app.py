@@ -1,3 +1,4 @@
+import shlex
 from typing import Optional
 
 from device_manager.adb_gateway import AdbGateway
@@ -32,7 +33,7 @@ class AppInfo(BaseDeviceComponent):
             force_reconnect=True,
         ):
             self.dumpsys = self._run_adb(
-                f'dumpsys package {self.package}',
+                f'dumpsys package {shlex.quote(self.package)}',
                 capture_output=True,
             ).stdout
 

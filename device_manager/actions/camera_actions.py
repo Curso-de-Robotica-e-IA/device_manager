@@ -1,4 +1,5 @@
 import re
+import shlex
 from pathlib import Path, PurePosixPath
 from typing import Callable
 
@@ -74,7 +75,7 @@ class CameraActions(BaseDeviceComponent):
             camera_package = self.package() or 'com.android.camera'
         except (IndexError, ValueError):
             camera_package = 'com.android.camera'
-        self._run_adb(f'am force-stop {camera_package}')
+        self._run_adb(f'am force-stop {shlex.quote(camera_package)}')
 
     @require_connection(
         raise_on_disconnect=True,
@@ -117,7 +118,11 @@ class CameraActions(BaseDeviceComponent):
             raise DeviceDisconnectedError(
                 'Device connection is not valid. Cannot clear pictures.',
             )
-        self._run_adb(f'rm -rf {source_posix}')
+        if source_posix.endswith('/*'):
+            quoted_source = f'{shlex.quote(source_posix[:-2])}/*'
+        else:
+            quoted_source = shlex.quote(source_posix)
+        self._run_adb(f'rm -rf {quoted_source}')
 
     def pull_pictures(
         self,
