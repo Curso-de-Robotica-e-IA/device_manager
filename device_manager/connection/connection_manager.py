@@ -177,4 +177,5 @@ class ConnectionManager:
 
     def close_discovery(self) -> None:
         """Close the discovery listener."""
-        self.__discovery.stop_discovery_listener()
+        if self.__discovery.service_browser_started:
+            self.__discovery.stop_discovery_listener()

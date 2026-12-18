@@ -237,3 +237,17 @@ def test_connection_manager_tolerates_mdns_oserror(
     assert cm is not None
     mock_discovery.start.assert_called_once_with()
     assert 'mDNS discovery unavailable' in caplog.text
+
+
+def test_connection_manager_close_discovery_safe_when_mdns_unavailable(
+    mocker: MockerFixture,
+) -> None:
+    mocker.patch(
+        'device_manager.connection.utils.mdns_session.Zeroconf',
+        side_effect=OSError('mDNS unavailable'),
+    )
+    gateway = mocker.MagicMock()
+
+    cm = ConnectionManager(gateway=gateway)
+    cm.close_discovery()
+    cm.close_discovery()
